@@ -2,7 +2,7 @@
 
 面向《最终物语》（Fabula Ultima）**玩家与 GM** 的两用工具箱：角色卡、掷骰与检定、冲突回合、战役命刻、资料速查和存档备份放在一个页面里；第二轮加入**网团模式**——GM 在本机开一间房，玩家用链接加入共享牌桌；第十轮再加入**冒险酒馆**，让角色台词、场外讨论、GM 旁白与 NPC 对白在同一张牌桌上实时汇流；第十一轮给酒馆加上**舞台**——背景、立绘与 CG 也可以在牌桌上实时出现；第十二轮加入**樱花内网（SakuraFrp）**开团入口与写给其他 GM 的《樱花内网开团说明》。
 
-- **开源**：本项目以 [MIT License](LICENSE) 开源，仓库地址 <https://github.com/flansun2-crypto/hello-git>（改名为 `fabula-ultima-adventure-toolbox` 后旧地址会自动跳转）。规则文本等第三方内容的版权说明见「数据来源与声明」。
+- **开源**：本项目以 [MIT License](LICENSE) 开源，仓库地址 <https://github.com/flansun2-crypto/fabula-ultima-adventure-toolbox>。规则文本等第三方内容的版权说明见「数据来源与声明」。
 - **本地模式零依赖、离线可用**：双击 `index.html` 就能用，不需要安装、注册或联网。
 - **GM 一键开团**：双击 `开团-局域网.cmd`、`开团-公网.cmd` 或 `开团-樱花内网.cmd` 即可开房间（也可以双击 `开团.cmd` 后在菜单里输入 `1` / `2` / `3` 回车，或运行 `node launcher.js`）；同一 Wi-Fi 直接用局域网链接，远程玩家可用 Cloudflare 临时公网隧道或樱花内网（SakuraFrp，国内玩家更容易连上）。网团模式需要 Node.js 20+，但不需要 `npm install`。
 - **玩家与 GM 同一张桌子**：本地模式里玩家管角色卡与检定，GM 管冲突、战役与速查；网团模式下，玩家在手机或电脑上打开 `/p/<房间码>`，看到当前战役、冲突、公开骰池，并能把普通双属性检定同步给全桌。
@@ -417,7 +417,7 @@ GM 端只把当前战役的**公开投影**发给牌桌，字段以 `room-gm.js`
 
 ## 开源许可
 
-本项目自有代码、文档与自制测试素材以 [MIT License](LICENSE) 开源；仓库地址：<https://github.com/flansun2-crypto/hello-git>（改名为 `fabula-ultima-adventure-toolbox` 后旧地址会自动跳转）。MIT 许可不覆盖《最终物语》规则名称、规则书与翻译文本等第三方内容；这些内容的版权归各自权利人所有，再分发或商用前请自行确认授权（见上一节）。
+本项目自有代码、文档与自制测试素材以 [MIT License](LICENSE) 开源；仓库地址：<https://github.com/flansun2-crypto/fabula-ultima-adventure-toolbox>。MIT 许可不覆盖《最终物语》规则名称、规则书与翻译文本等第三方内容；这些内容的版权归各自权利人所有，再分发或商用前请自行确认授权（见上一节）。
 
 ## 项目结构
 
@@ -635,7 +635,7 @@ node _qa/room-tunnel-flow.js
 - 说明：新增 `樱花内网开团说明.md`（写给其他 GM：注册与实名要求、TCP 隧道 + 非内地节点、本地端口 8787、粘贴地址、端口不一致、访问认证（认证页用 `https://`，玩家链接用 `http://`）、常见问题、免费额度与 7 个官方链接；2026-12-18 核对）。README 开篇、开团步骤、参数表与项目结构同步加入樱花内网及 `--ask-public-url`。
 - 测试：新增 `_qa/launcher-public-url-flow.js` **13 / 13 通过**（帮助文本、菜单 `[3]`、空输入、非法地址、只写 `主机:端口`、带 `/p/` 的链接、`--ask-public-url`、菜单 `[1]` / `[2]`、直接 `--public-url`、`FU_NO_ASK=1`、`--open` 透传）；`_qa/lib.js` 的浏览器错误文本追加出错 URL；`_qa/room-stage-flow.js` 在上传 / 刷新后等待立绘加载完成，避免清图时图片请求在途导致的 404 误报（应用代码未改）。`node --check` 覆盖 `app.js` / `core.js` / `launcher.js` / `room-gm.js` / `room-server.js` / `table.js` 通过。
 - 全量批次（2026-12-18 下午）：`test_core` **55 / 55**；`smoke`、`pages`、`editor-flow`、`dice-flow`、`combat-flow`、`campaign-flow`、`compendium-data-flow`、`misc-flow`、`mobile-flow`、`arcana-flow`、`upgrade-flow`、`rulebook-names-flow`、`gear-flow`（30 / 30）、`resources-flow`（23 / 23）、`check-sheet-flow`（41 / 41）、`mobile-pack-flow`（16 / 16）、`launcher-public-url-flow`（13 / 13）、`room-server-flow`（26 项检查）、`room-gm-flow`、`room-chat-flow`、`room-stage-flow`、`room-e2e-flow`、`room-tunnel-ui-flow`、`agent-table/qa-player.js`（49 / 49）全部 exit 0；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
-- 交付物：两份分享版 zip 重新打包为 **67 项**（23 个运行 / 说明文件 + 44 张截图；新增 `开团-樱花内网.cmd`、`樱花内网开团说明.md`、`LICENSE`），条目与源文件逐一校验一致，4 个 `.cmd` 均为纯 ASCII，README 引用的 44 张截图全部存在；手机单文件版重新生成后内容不变（1,090,505 字节，sha256 `B3A458C5C5E459434833A3688061E07AD8961BC8432CF3C84B48D9C4FA2FE87B`）；本地 git 仓库已建立（分支 `main`，`.gitignore` 排除测试浏览器资料、结果文件与测试截图），已完成首次提交（分支 `main`）；**推送与改名尚未完成**——当前 GitHub 令牌对公开仓库 `flansun2-crypto/hello-git` 没有写入权限（`git push` 与 Contents API 均返回 403），需用户授予写权限或手动推送；仓库改名 `fabula-ultima-adventure-toolbox` 也需在 GitHub 网页手动完成。
-- 已知限制：GitHub 仓库 `flansun2-crypto/hello-git` 尚未收到本地提交——当前令牌无写入权限（Contents API 与 `git push` 均返回 403），改名还需要 `Administration` 写权限；需用户授予令牌 Contents / Administration 写权限，或在 GitHub 网页手动上传、改名；SakuraFrp 的实名要求、免费额度、节点与域名规则以官网当时显示为准，说明不替代官方文档；Windows 首次公网模式的 `cloudflared` 下载逻辑未变；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
+- 交付物：两份分享版 zip 重新打包为 **67 项**（23 个运行 / 说明文件 + 44 张截图；新增 `开团-樱花内网.cmd`、`樱花内网开团说明.md`、`LICENSE`），条目与源文件逐一校验一致，4 个 `.cmd` 均为纯 ASCII，README 引用的 44 张截图全部存在；手机单文件版重新生成后内容不变（1,090,505 字节，sha256 `B3A458C5C5E459434833A3688061E07AD8961BC8432CF3C84B48D9C4FA2FE87B`）；本地 git 仓库已建立（分支 `main`，`.gitignore` 排除测试浏览器资料、结果文件与测试截图），已完成并**推送到公开仓库 `flansun2-crypto/fabula-ultima-adventure-toolbox` 的 `main` 分支**（仓库由 `hello-git` 改名而来）。
+- 已知限制：SakuraFrp 的实名要求、免费额度、节点与域名规则以官网当时显示为准，说明不替代官方文档；Windows 首次公网模式的 `cloudflared` 下载逻辑未变；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
 
 > 测试通过只代表上述流程可重复执行，不代表对无限自由叙事的规则裁定；复杂情况请以规则书和桌面共识为准。
