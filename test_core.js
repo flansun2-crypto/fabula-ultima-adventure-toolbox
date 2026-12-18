@@ -1,0 +1,979 @@
+/* 核心规则回归测试：node test_core.js */
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8'));
+const { buildFU } = require('./core.js');
+const FU = buildFU(data);
+
+let passed = 0;
+let failed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('  ok   ' + name);
+  } catch (err) {
+    failed += 1;
+    console.log('  FAIL ' + name);
+    console.log('       ' + String(err && err.stack || err).split('\n').slice(0, 6).join('\n       '));
+  }
+}
+function eq(a, b, msg) {
+  assert.deepStrictEqual(a, b, msg);
+}
+
+function findProfile(unit, name) {
+  return unit.profiles.find(function (p) { return p.name === name; });
+}
+function makeHero(over) {
+  const base = {
+    id: 'test-hero', name: '测试员', identity: '', origin: '', theme: '希望',
+    attrs: { dex: 12, ins: 12, mig: 12, wlp: 12 },
+    classes: [{ name: '元素师', ranks: { '元素魔法': 1 } }],
+    spells: [], heroicSkills: [], quirks: [],
+    gear: { weapons: [], armor: '无甲', shield: null, startingFunds: 0, extraSpend: 0 },
+    extra: { hp: 0, mp: 0, ip: 0, pdef: 0, mdef: 0, init: 0 },
+    bonds: [], notes: ''
+  };
+  return FU.normalizeHero(Object.assign(base, over || {}));
+}
+function makeDummy(over) {
+  const m = Object.assign({
+    id: 'dummy', name: '训练木桩', level: 5, species: '构装体',
+    stats: { dex: 8, ins: 8, mig: 8, wlp: 8, hp: 200, mp: 100, init: 5 },
+    def: 0, mdef: 0,
+    attacks: [{ name: '木桩拍击', attrs: ['MIG', 'MIG'], hitBonus: 0, hrBonus: 5, damageType: '物理', description: '物理伤害', noDamage: false }],
+    traits: [], specialRules: '', spells: []
+  }, over || {});
+  const u = FU.createFoeUnit(m, { id: m.id });
+  u.hp = u.maxHp;
+  u.mp = u.maxMp;
+  return u;
+}
+
+console.log('\n[1] 数据包完整性');
+test('数据包计数', function () {
+  eq(data.classes.length, 28);
+  eq(data.spells.length, 38);
+  eq(data.arcana.length, 19);
+  eq(data.heroSkills.length, 115);
+  eq(data.quirks.length, 46);
+  eq(data.equipment.length, 95);
+  eq(data.equipment.filter(function (e) { return !e.rare; }).length, 32);
+  eq(data.equipment.filter(function (e) { return e.kind === 'accessory'; }).length, 29);
+  eq(data.equipment.filter(function (e) { return e.kind === 'armor' && e.rare; }).length, 22);
+  eq(data.equipment.filter(function (e) { return e.kind === 'shield' && e.rare; }).length, 12);
+  eq(data.traits.weapon.length, 16);
+  eq(data.traits.armor.length, 13);
+  eq(data.traits.accessory.length, 17);
+  eq(data.bestiary.length, 56);
+  eq(data.classes.reduce(function (s, c) { return s + c.skills.length; }, 0), 140);
+  eq(data.classes.every(function (c) { return c.skills.every(function (s) { return !!s.desc; }); }), true);
+  eq(data.spells.filter(function (s) { return s.attack; }).length, 21);
+  eq(data.bestiary.reduce(function (s, b) { return s + b.attacks.length; }, 0), 78);
+});
+test('索引与职业资料', function () {
+  eq(FU.classList.length, 28);
+  eq(FU.classByName.get('武器大师').fixed.hp, 5);
+  eq(FU.classByName.get('元素师').fixed.mp, 5);
+  eq(FU.classByName.get('死灵法师').options.length, 2);
+  eq(FU.weaponByName.get('刺剑').req, '近战武器');
+  eq(FU.mobByName.get('灰吼').level, 5);
+});
+test('规则书校正：技能上限与名称', function () {
+  function skillOf(cls, sk) {
+    return FU.classByName.get(cls).skills.find(function (s) { return s.name === sk; });
+  }
+  eq(skillOf('元素师', '咒语之刃').max, 3);
+  eq(skillOf('死灵法师', '恐惧为钥').max, 5);
+  eq(skillOf('死灵法师', '丧钟为谁而鸣').max, 5);
+  eq(skillOf('卡牌大师', '大还是小').max, 5);
+  eq(skillOf('卡牌大师', '再调度').max, 2);
+  eq(skillOf('卡牌大师', '陷阱卡').max, 2);
+  eq(skillOf('唤灵师', '涟漪').max, 5);
+  eq(skillOf('元素师', '咒语之刃').desc.indexOf('元素师法术') >= 0, true);
+  eq(skillOf('狂怒斗士', '忍耐').desc.indexOf('5+') >= 0, true);
+  eq(skillOf('旅人', '忠实伙伴').desc.indexOf('你等级的一半') >= 0, true);
+  eq(skillOf('游荡者', '灵魂窃取').desc.indexOf('你能看见的敌人') >= 0, true);
+  eq(skillOf('吟唱者', '谴责').desc.indexOf('听见且能够理解') >= 0, true);
+});
+
+console.log('\n[2] 检定');
+test('普通成功与半值', function () {
+  const r = FU.rollCheck({ dice: [8, 10], fixedDice: [7, 4], mod: 2, dl: 13 });
+  eq(r.total, 13);
+  eq(r.success, true);
+  eq(r.outcome, 'success');
+  eq(r.hr, 7);
+});
+test('大成功是两骰同点且 ≥6，不是只有双6', function () {
+  const r55 = FU.rollCheck({ dice: [8, 10], fixedDice: [5, 5], dl: 20 });
+  eq(r55.crit, false);
+  eq(r55.success, false);
+  const r66 = FU.rollCheck({ dice: [8, 10], fixedDice: [6, 6], dl: 20 });
+  eq(r66.crit, true);
+  eq(r66.success, true);
+  eq(r66.total, 12);
+  const r12 = FU.rollCheck({ dice: [12, 12], fixedDice: [12, 12], dl: 99 });
+  eq(r12.crit, true);
+  eq(r12.success, true);
+});
+test('大失败是双1，自动失败并覆盖难度', function () {
+  const r = FU.rollCheck({ dice: [8, 8], fixedDice: [1, 1], mod: 99, dl: 2 });
+  eq(r.fumble, true);
+  eq(r.crit, false);
+  eq(r.success, false);
+  eq(r.outcome, 'fumble');
+});
+test('骰面夹取与 rng', function () {
+  const r = FU.rollCheck({ dice: [6, 12], fixedDice: [99, 99], dl: 20 });
+  eq(r.a, 6);
+  eq(r.b, 12);
+  const rng = function () { return 0; };
+  const r2 = FU.rollCheck({ dice: [8, 8], rng: rng, dl: 10 });
+  eq(r2.a, 1);
+  eq(r2.b, 1);
+  eq(r2.fumble, true);
+});
+
+console.log('\n[3] 状态与属性骰');
+test('状态降阶、叠加上限与别名', function () {
+  const base = { dex: 12, ins: 12, mig: 12, wlp: 6 };
+  const e1 = FU.effectiveAttrs(base, ['angry', 'slow']);
+  eq(e1.DEX, 8);
+  eq(e1.INS, 10);
+  eq(e1.MIG, 12);
+  eq(e1.WLP, 6);
+  const e2 = FU.effectiveAttrs(base, ['poisoned']);
+  eq(e2.MIG, 10);
+  eq(e2.WLP, 6);
+  eq(FU.normalizeStatusId('激怒'), 'angry');
+  eq(FU.normalizeStatusId('迟缓'), 'slow');
+  eq(FU.normalizeStatuses(['激怒', 'angry', '缓慢', 'slow', 'nope']).join(','), 'angry,slow');
+  eq(FU.effectiveAttrs({ dex: 6, ins: 6, mig: 6, wlp: 6 }, ['dazed', 'angry', 'poisoned']).INS, 6);
+});
+test('状态添加与移除：同一状态不叠加', function () {
+  const u = { statuses: [] };
+  eq(FU.addStatus(u, '眩晕'), true);
+  eq(FU.addStatus(u, 'dazed'), false);
+  eq(u.statuses.length, 1);
+  eq(FU.removeStatus(u, '眩晕'), true);
+  eq(u.statuses.length, 0);
+  eq(FU.removeStatus(u, 'dazed'), false);
+  eq(FU.addStatus(u, '不存在'), false);
+});
+
+console.log('\n[4] 英雄归一化与派生');
+test('种子英雄与钱包', function () {
+  const s = FU.initialState();
+  const byName = {};
+  s.heroes.forEach(function (h) { const d = FU.deriveHero(h); byName[h.name] = { h: h, d: d }; });
+  eq(byName['卡米拉'].d.level, 5);
+  eq(byName['卡米拉'].d.maxHp, 40);
+  eq(byName['卡米拉'].d.maxMp, 50);
+  eq(byName['卡米拉'].d.maxIp, 6);
+  eq(byName['卡米拉'].d.pdef, 11);
+  eq(byName['卡米拉'].d.mdef, 13);
+  eq(byName['卡米拉'].d.init, -1);
+  eq(byName['卡米拉'].d.wallet, 110);
+  eq(byName['卡米拉'].d.training.join(','), '近战武器,盾牌');
+  eq(byName['伊瑟琳'].d.maxHp, 35);
+  eq(byName['伊瑟琳'].d.maxMp, 65);
+  eq(byName['伊瑟琳'].d.pdef, 7);
+  eq(byName['伊瑟琳'].d.mdef, 12);
+  eq(byName['伊瑟琳'].d.init, -2);
+  eq(byName['罗宾·灰羽'].d.maxHp, 50);
+  eq(byName['罗宾·灰羽'].d.maxMp, 35);
+  eq(byName['罗宾·灰羽'].d.maxIp, 8);
+  eq(byName['罗宾·灰羽'].d.pdef, 13);
+  eq(byName['罗宾·灰羽'].d.mdef, 9);
+  eq(byName['罗宾·灰羽'].d.wallet, 150);
+  eq(s.campaigns.length, 1);
+  eq(s.campaigns[0].clocks.length, 3);
+  eq(s.campaigns[0].npcs.length, 4);
+  eq(s.combat, null);
+});
+test('五个模板的派生与警告', function () {
+  const expected = {
+    'tpl-guardian': [65, 45, 6, 12, 8, -2, 70],
+    'tpl-elementalist': [35, 65, 6, 7, 12, -2, 250],
+    'tpl-ranger': [50, 35, 8, 13, 9, -1, 150],
+    'tpl-assassin': [50, 35, 8, 11, 9, -1, 150],
+    'tpl-diplomat': [35, 60, 8, 8, 10, -1, 260]
+  };
+  FU.TEMPLATES.forEach(function (t) {
+    const h = FU.createHeroFromTemplate(t.id);
+    const d = FU.deriveHero(h);
+    eq([d.maxHp, d.maxMp, d.maxIp, d.pdef, d.mdef, d.init, d.wallet], expected[t.id], t.name);
+    eq(FU.heroWarnings(h), [], t.name);
+  });
+});
+test('状态会改变英雄的动态防御', function () {
+  const camila = FU.initialState().heroes[0];
+  const d0 = FU.deriveHeroWithStatuses(camila, []);
+  eq(d0.pdef, 11);
+  const d1 = FU.deriveHeroWithStatuses(camila, ['angry']);
+  eq(d1.effectiveAttrs.DEX, 6);
+  eq(d1.pdef, 9);
+  const d2 = FU.deriveHeroWithStatuses(camila, ['dazed']);
+  eq(d2.mdef, 11);
+  eq(d2.pdef, 11);
+});
+test('职业自选、固定加成与预算', function () {
+  const hBase = makeHero({
+    classes: [{ name: '死灵法师', ranks: { '超越死亡领域': 5, '恐惧为钥': 3, '墓穴之子': 1, '丧钟为谁而鸣': 1 } }],
+    attrs: { dex: 8, ins: 8, mig: 8, wlp: 8 }
+  });
+  eq(FU.deriveHero(hBase).level, 10);
+  eq(FU.deriveHero(hBase).maxHp, 50);
+  eq(FU.deriveHero(hBase).budget, 750);
+  const hHp = makeHero({ classes: [{ name: '死灵法师', option: 'hp', ranks: { '超越死亡领域': 5, '恐惧为钥': 3, '墓穴之子': 1, '丧钟为谁而鸣': 1 } }], attrs: { dex: 8, ins: 8, mig: 8, wlp: 8 } });
+  eq(FU.deriveHero(hHp).maxHp, 55);
+  eq(FU.deriveHero(hHp).maxMp, 50);
+  const hMp = makeHero({ classes: [{ name: '死灵法师', option: 'mp', ranks: { '超越死亡领域': 5, '恐惧为钥': 3, '墓穴之子': 1, '丧钟为谁而鸣': 1 } }], attrs: { dex: 8, ins: 8, mig: 8, wlp: 8 } });
+  eq(FU.deriveHero(hMp).maxHp, 50);
+  eq(FU.deriveHero(hMp).maxMp, 55);
+});
+test('归一化：职业、武器、羁绊、状态', function () {
+  const raw = {
+    id: 'x', name: '  归一化测试  ',
+    attrs: { dex: 10, ins: 99, mig: 6, wlp: 8 },
+    classes: [
+      { name: '武器大师', ranks: { '碎骨击': 99 } },
+      { name: '不存在', ranks: { 'x': 2 } },
+      { name: '浪客', ranks: { '阴狠手段': 0 } },
+      { name: '元素师', ranks: { '元素魔法': 7 } },
+      { name: '博学士', ranks: { '灵光一闪': 2 } },
+      { name: '神射手', ranks: { '鹰眼': 1 } },
+      { name: '旅人', ranks: { '酒馆闲聊': 1 } }
+    ],
+    gear: { weapons: ['巨剑', '铁锤'], armor: '不存在的甲', shield: '不存在', startingFunds: -50, extraSpend: -10 },
+    spells: ['巨岩', '不存在', '巨岩'],
+    bonds: [
+      { name: 'A', emotions: ['赞赏', '自卑', '忠诚', '喜爱', '仇恨', 'x'] },
+      { name: 'B', emotions: ['赞赏', '赞赏'] },
+      { name: 'C', emotions: [] }, { name: 'D', emotions: [] }, { name: 'E', emotions: [] },
+      { name: 'F', emotions: [] }, { name: 'G', emotions: [] }
+    ],
+    state: { hp: 999, mp: -10, ip: 0, fp: 500 }
+  };
+  const h = FU.normalizeHero(raw);
+  eq(h.name, '归一化测试');
+  eq(h.attrs.ins, 8);
+  eq(h.classes.map(function (c) { return c.name; }).join(','), '武器大师,元素师,博学士,神射手,旅人');
+  eq(h.classes.map(function (c) { return FU.deriveHero({ classes: [c], attrs: h.attrs }).level; }).join(','), '4,7,2,1,1');
+  eq(h.gear.weapons.length, 1);
+  eq(h.gear.weapons[0], '巨剑');
+  eq(h.gear.armor, '无甲');
+  eq(h.gear.shield, null);
+  eq(h.gear.startingFunds, 0);
+  eq(h.gear.extraSpend, 0);
+  eq(h.spells.join(','), '巨岩');
+  eq(h.bonds.length, 6);
+  eq(h.bonds[0].emotions.join(','), '赞赏,忠诚,喜爱');
+  eq(h.bonds[1].emotions.join(','), '赞赏');
+  const d = FU.deriveHero(h);
+  eq(h.state.hp, d.maxHp);
+  eq(h.state.mp, 0);
+  eq(h.state.ip, 0);
+  eq(h.state.fp, 99);
+  const c0 = h.classes.find(function (c) { return c.name === '游荡者'; });
+  eq(c0, undefined);
+});
+test('旧版职业与技能名迁入规则书名称', function () {
+  const h = makeHero({
+    classes: [
+      { name: '元素使', ranks: { '元素魔法': 2, '以械引咒': 2 } },
+      { name: '博学家', ranks: { '灵光洞见': 2 } },
+      { name: '浪客', ranks: { '阴狠手段': 2, '疾速身法': 1 } }
+    ]
+  });
+  eq(h.classes.map(function (c) { return c.name; }).join(','), '元素师,博学士,游荡者');
+  eq(h.classes[0].ranks['元素魔法'], 2);
+  eq(h.classes[0].ranks['咒语之刃'], 2);
+  eq(h.classes[0].ranks['以械引咒'], undefined);
+  eq(h.classes[1].ranks['灵光一闪'], 2);
+  eq(h.classes[2].ranks['偷袭'], 2);
+  eq(h.classes[2].ranks['迅捷'], 1);
+  eq(FU.classByName.get('元素师').aliases.indexOf('元素使') >= 0, true);
+});
+test('未受训警告与空职业警告', function () {
+  const h1 = makeHero({
+    classes: [{ name: '元素师', ranks: { '元素魔法': 1 } }],
+    gear: { weapons: ['刺剑'], armor: '无甲', shield: null }
+  });
+  const w1 = FU.heroWarnings(h1);
+  eq(w1.some(function (w) { return w.indexOf('未受训：刺剑') >= 0; }), true);
+  const h2 = makeHero({ classes: [], gear: { weapons: [], armor: '无甲', shield: null } });
+  const w2 = FU.heroWarnings(h2);
+  eq(w2.some(function (w) { return w.indexOf('还没有选择任何职业') >= 0; }), true);
+});
+
+console.log('\n[5] 团队先攻');
+test('领队成功、辅助各 +1、先攻修正计入', function () {
+  const s = FU.initialState();
+  const camila = s.heroes[0], yslene = s.heroes[1], robin = s.heroes[2];
+  const fixed = {};
+  fixed[camila.id] = [8, 9];
+  fixed[yslene.id] = [6, 10];
+  fixed[robin.id] = [1, 1];
+  const r = FU.teamInitiative([camila, yslene, robin], camila.id, 17, { fixedDice: fixed });
+  eq(r.lead.total, 16);
+  eq(r.lead.crit, false);
+  eq(r.lead.mod, -1);
+  eq(r.supports.length, 2);
+  eq(r.supports[0].bonus, 1);
+  eq(r.supports[1].bonus, 0);
+  eq(r.bonus, 1);
+  eq(r.total, 17);
+  eq(r.dl, 17);
+  eq(r.success, true);
+  eq(r.firstSide, 'hero');
+  const r2 = FU.teamInitiative([camila, yslene, robin], camila.id, 18, { fixedDice: fixed });
+  eq(r2.total, 17);
+  eq(r2.success, false);
+  eq(r2.firstSide, 'foe');
+});
+test('领队大成功/大失败优先于总数', function () {
+  const s = FU.initialState();
+  const camila = s.heroes[0], yslene = s.heroes[1];
+  const fixedCrit = {}; fixedCrit[camila.id] = [6, 6]; fixedCrit[yslene.id] = [6, 6];
+  const rc = FU.teamInitiative([camila, yslene], camila.id, 99, { fixedDice: fixedCrit });
+  eq(rc.lead.crit, true);
+  eq(rc.lead.total, 11);
+  eq(rc.success, true);
+  eq(rc.firstSide, 'hero');
+  const fixedFumble = {}; fixedFumble[camila.id] = [1, 1]; fixedFumble[yslene.id] = [10, 10];
+  const rf = FU.teamInitiative([camila, yslene], camila.id, 3, { fixedDice: fixedFumble });
+  eq(rf.lead.fumble, true);
+  eq(rf.success, false);
+  eq(rf.firstSide, 'foe');
+});
+
+console.log('\n[6] 攻击档案与敌人单位');
+test('英雄攻击档案', function () {
+  const s = FU.initialState();
+  const camila = s.heroes[0];
+  const p = FU.heroAttackProfiles(camila);
+  eq(p.map(function (x) { return x.name; }).join(','), '徒手打击,刺剑');
+  const rapier = p[1];
+  eq(rapier.attrKeys.join(','), 'DEX,INS');
+  eq(rapier.hitBonus, 1);
+  eq(rapier.hrBonus, 6);
+  const yslene = s.heroes[1];
+  const py = FU.heroAttackProfiles(yslene);
+  eq(py.some(function (x) { return x.name === '巨岩' && x.kind === 'spell' && x.defenseType === 'mdef'; }), true);
+  eq(py.some(function (x) { return x.name === '元素幕障'; }), false);
+  const sp = makeHero({ spells: ['精神汲取', '活力汲取', '终焉降临'] });
+  const ps = FU.heroAttackProfiles(sp);
+  eq(ps.some(function (x) { return x.name === '终焉降临'; }), false);
+  const drain = ps.find(function (x) { return x.name === '精神汲取'; });
+  eq(drain.resource, 'mp');
+  eq(drain.defenseType, 'mdef');
+  eq(drain.hrBonus, 20);
+  eq(drain.drain, true);
+  const hpDrain = ps.find(function (x) { return x.name === '活力汲取'; });
+  eq(hpDrain.resource, 'hp');
+  eq(hpDrain.damageType, '暗');
+  eq(hpDrain.drain, true);
+});
+test('敌人角色倍率：小兵/精英/冠名', function () {
+  const mob = FU.mobByName.get('灰吼');
+  const minion = FU.createFoeUnit(mob, { role: 'minion', id: 'm1' });
+  eq([minion.maxHp, minion.maxMp, minion.init, minion.turnsMax, minion.extraSkills, minion.countAs], [50, 35, 9, 1, 0, 1]);
+  const elite = FU.createFoeUnit(mob, { role: 'elite', id: 'm2' });
+  eq([elite.maxHp, elite.maxMp, elite.init, elite.turnsMax, elite.extraSkills, elite.countAs], [100, 35, 11, 2, 1, 2]);
+  const champion = FU.createFoeUnit(mob, { role: 'champion', troops: 3, id: 'm3' });
+  eq([champion.maxHp, champion.maxMp, champion.init, champion.turnsMax, champion.extraSkills, champion.countAs], [150, 70, 12, 3, 3, 3]);
+  const champ2 = FU.createFoeUnit(mob, { role: 'champion', troops: 99, id: 'm4' });
+  eq(champ2.turnsMax, 12);
+  eq(champ2.maxHp, 600);
+  const fallback = FU.createFoeUnit(mob, { role: '???', id: 'm5' });
+  eq(fallback.role, 'minion');
+});
+
+console.log('\n[7] 冲突流程');
+test('开始冲突、交替回合与轮次递增', function () {
+  const s = FU.initialState();
+  const h1 = s.heroes[0], h2 = s.heroes[1];
+  const f1 = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'f1' });
+  const f2 = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'f2' });
+  const c = FU.startCombat({ heroes: [h1, h2], foes: [f1, f2], firstSide: 'hero', name: '测试战斗' });
+  eq(c.units.length, 4);
+  eq(c.round, 1);
+  eq(c.firstSide, 'hero');
+  eq(c.currentUnitId, 'hu-' + h1.id);
+  eq(c.currentSide, 'hero');
+  const seq = [c.currentUnitId];
+  FU.endTurn(c); seq.push(c.currentUnitId);
+  FU.endTurn(c); seq.push(c.currentUnitId);
+  FU.endTurn(c); seq.push(c.currentUnitId);
+  FU.endTurn(c);
+  eq(seq, ['hu-' + h1.id, 'f1', 'hu-' + h2.id, 'f2']);
+  eq(c.round, 2);
+  eq(c.currentUnitId, 'hu-' + h1.id);
+  eq(c.log[0].text.indexOf('轮到 卡米拉 行动') >= 0, true);
+});
+test('敌方先手与速度排序', function () {
+  const s = FU.initialState();
+  const h1 = s.heroes[0];
+  const slow = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'slow' });
+  SlowSet(slow, 2);
+  const fast = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'fast' });
+  FastSet(fast, 20);
+  const c = FU.startCombat({ heroes: [h1], foes: [slow, fast], firstSide: 'foe' });
+  eq(c.currentUnitId, 'fast');
+  FU.endTurn(c);
+  eq(c.currentUnitId, 'hu-' + h1.id);
+  FU.endTurn(c);
+  eq(c.currentUnitId, 'slow');
+});
+function SlowSet(u, init) { u.init = init; }
+function FastSet(u, init) { u.init = init; }
+test('精英每轮多回合仍与英雄交替', function () {
+  const s = FU.initialState();
+  const h1 = s.heroes[0];
+  const elite = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'elite', id: 'elite' });
+  const c = FU.startCombat({ heroes: [h1], foes: [elite], firstSide: 'hero' });
+  const seq = [c.currentUnitId];
+  for (let i = 0; i < 5; i++) { FU.endTurn(c); seq.push(c.currentUnitId); }
+  eq(seq, ['hu-' + h1.id, 'elite', 'elite', 'hu-' + h1.id, 'elite', 'elite']);
+  eq(c.round, 2);
+});
+test('防御在自己的下个回合开始时清除', function () {
+  const s = FU.initialState();
+  const h1 = s.heroes[0];
+  const f1 = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'f1' });
+  const c = FU.startCombat({ heroes: [h1], foes: [f1], firstSide: 'hero' });
+  const hero = c.units.find(function (u) { return u.id === 'hu-' + h1.id; });
+  hero.guard = true;
+  FU.endTurn(c); // foe
+  eq(hero.guard, true);
+  FU.endTurn(c); // round 2 hero begins
+  eq(c.currentUnitId, 'hu-' + h1.id);
+  eq(hero.guard, false);
+});
+
+console.log('\n[8] 攻击结算');
+function setupAttack() {
+  const hero = makeHero({ id: 'atk-hero', name: '攻击者' });
+  const foe = makeDummy({ id: 'target', name: '目标', def: 0, mdef: 0 });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero' });
+  return { c: c, hero: c.units[0], foe: c.units[1] };
+}
+test('防御抵消大成功命中并结算抗性', function () {
+  const t = setupAttack();
+  t.foe.pdef = 30;
+  t.foe.guard = true;
+  const res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [12, 12] });
+  eq(res.check.crit, true);
+  eq(res.hit, true);
+  eq(res.rawDamage, 12);
+  eq(res.amount, 6);
+  eq(res.guardApplied, true);
+  FU.commitAttack(t.c, res);
+  eq(t.foe.hp, 194);
+  eq(t.foe.alive, true);
+});
+test('相性：弱点×2、抵抗减半、免疫0、吸收回血', function () {
+  let t = setupAttack();
+  let res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [11, 12], affinity: 'weak' });
+  eq([res.hit, res.amount, res.effectMode], [true, 24, 'damage']);
+  FU.commitAttack(t.c, res);
+  eq(t.foe.hp, 176);
+  t = setupAttack();
+  res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [11, 12], affinity: 'resist' });
+  eq(res.amount, 6);
+  t = setupAttack();
+  t.foe.guard = true;
+  res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [11, 12], affinity: 'weak' });
+  eq(res.amount, 12);
+  eq(res.affinity, 'weak');
+  t = setupAttack();
+  res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [11, 12], affinity: 'immune' });
+  eq([res.hit, res.amount, res.effectMode], [true, 0, 'damage']);
+  FU.commitAttack(t.c, res);
+  eq(t.foe.hp, 200);
+  t = setupAttack();
+  t.foe.hp = 100;
+  res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [11, 12], affinity: 'absorb' });
+  eq([res.amount, res.effectMode], [12, 'heal']);
+  FU.commitAttack(t.c, res);
+  eq(t.foe.hp, 112);
+});
+test('大失败不造成伤害、给攻击英雄 +1 物语点', function () {
+  const t = setupAttack();
+  const fp0 = t.hero.fp;
+  const res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [1, 1] });
+  eq(res.hit, false);
+  eq(res.check.fumble, true);
+  FU.commitAttack(t.c, res);
+  eq(t.foe.hp, 200);
+  eq(t.hero.fp, fp0 + 1);
+  eq(t.c.log[0].text.indexOf('大失败') >= 0, true);
+});
+test('未命中与命中不改变目标', function () {
+  const t = setupAttack();
+  t.foe.pdef = 20;
+  const res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [2, 3] });
+  eq(res.hit, false);
+  FU.commitAttack(t.c, res);
+  eq([t.foe.hp, t.foe.alive], [200, true]);
+  eq(t.c.result, null);
+});
+test('精神汲取：扣 MP、无视相性与防御，按损失回蓝', function () {
+  const hero = makeHero({ id: 'drain-hero', name: '汲魂者', spells: ['精神汲取'] });
+  const foe = makeDummy({ id: 'drain-target', name: '法系木桩' });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero' });
+  const hu = c.units[0], tu = c.units[1];
+  hu.mp = 10;
+  tu.mp = 60;
+  const profile = findProfile(hu, '精神汲取');
+  const res = FU.resolveAttack(c, hu.id, tu.id, profile.id, { fixedDice: [11, 12], affinity: 'immune' });
+  eq([res.hit, res.rawDamage, res.amount, res.resource, res.effectMode], [true, 32, 32, 'mp', 'damage']);
+  FU.commitAttack(c, res);
+  eq(tu.mp, 28);
+  eq(tu.hp, tu.maxHp);
+  eq(hu.mp, 10 + 16);
+});
+test('精神汲取：目标 MP 归零时不回复', function () {
+  const hero = makeHero({ id: 'drain2-hero', name: '汲魂者2', spells: ['精神汲取'] });
+  const foe = makeDummy({ id: 'drain2-target', name: '干涸木桩' });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero' });
+  const hu = c.units[0], tu = c.units[1];
+  hu.mp = 10;
+  tu.mp = 20;
+  const profile = findProfile(hu, '精神汲取');
+  const res = FU.resolveAttack(c, hu.id, tu.id, profile.id, { fixedDice: [11, 12] });
+  eq(res.amount, 32);
+  FU.commitAttack(c, res);
+  eq(tu.mp, 0);
+  eq(hu.mp, 10);
+});
+test('活力汲取：暗系伤害并按损失回血', function () {
+  const hero = makeHero({ id: 'hp-drain-hero', name: '汲血者', spells: ['活力汲取'] });
+  const foe = makeDummy({ id: 'hp-drain-target', name: '血肉木桩' });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero' });
+  const hu = c.units[0], tu = c.units[1];
+  hu.hp = 10;
+  tu.hp = 100;
+  const profile = findProfile(hu, '活力汲取');
+  const res = FU.resolveAttack(c, hu.id, tu.id, profile.id, { fixedDice: [11, 12], affinity: 'weak' });
+  eq([res.hit, res.rawDamage, res.amount], [true, 27, 54]);
+  FU.commitAttack(c, res);
+  eq(tu.hp, 46);
+  eq(hu.hp, 10 + 27);
+});
+test('击倒与胜利/失败', function () {
+  const t = setupAttack();
+  t.foe.hp = 5;
+  const res = FU.resolveAttack(t.c, t.hero.id, t.foe.id, 'unarmed', { fixedDice: [11, 12] });
+  FU.commitAttack(t.c, res);
+  eq(t.foe.hp, 0);
+  eq(t.foe.alive, false);
+  eq(t.c.result, 'victory');
+  eq(t.c.log[0].text.indexOf('胜利') >= 0, true);
+
+  const hero2 = makeHero({ id: 'lose-hero', name: '落败者' });
+  const foe2 = makeDummy({ id: 'win-target', name: '胜利木桩' });
+  const c2 = FU.startCombat({ heroes: [hero2], foes: [foe2], firstSide: 'hero' });
+  FU.knockOutUnit(c2, c2.units[0].id);
+  eq(c2.result, 'defeat');
+  eq(c2.units[0].alive, false);
+});
+test('调整当前单位死亡时推进回合', function () {
+  const s = FU.initialState();
+  const h1 = s.heroes[0];
+  const f1 = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'f1' });
+  const f2 = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'f2' });
+  f1.init = 99; f2.init = 1;
+  const c = FU.startCombat({ heroes: [h1], foes: [f1, f2], firstSide: 'foe' });
+  eq(c.currentUnitId, 'f1');
+  FU.knockOutUnit(c, 'f1');
+  eq(c.currentUnitId, 'hu-' + h1.id);
+  eq(c.result, null);
+});
+test('同步回写英雄状态', function () {
+  const s = FU.initialState();
+  const hero = s.heroes[0];
+  const foe = makeDummy({ id: 'sync-target', name: '同步木桩' });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero' });
+  c.units[0].hp = 12;
+  c.units[0].mp = 7;
+  c.units[0].ip = 1;
+  c.units[0].fp = 5;
+  FU.syncCombatToHeroes(s, c);
+  eq([hero.state.hp, hero.state.mp, hero.state.ip, hero.state.fp], [12, 7, 1, 5]);
+});
+test('不从当前 HP 开始：fullHeal=false', function () {
+  const s = FU.initialState();
+  const hero = s.heroes[0];
+  hero.state.hp = 10;
+  const foe = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'f1' });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero', fullHeal: false });
+  eq(c.units[0].hp, 10);
+  eq(c.units[0].mp, 50);
+});
+
+console.log('\n[9] 存档归一化');
+test('坏存档与战斗校验', function () {
+  const empty = FU.normalizeState({});
+  eq(empty.heroes.length, 0);
+  eq(empty.combat, null);
+  const s = FU.normalizeState({
+    heroes: [],
+    campaigns: [],
+    combat: { units: [{ id: 'x' }] },
+    history: [{ title: 'a' }, null, { title: 'b' }, 'bad']
+  });
+  eq(s.combat, null);
+  eq(s.history.length, 2);
+  eq(FU.normalizeState({ combat: { units: [] } }).combat, null);
+});
+test('pushHistory 截断至 30 条', function () {
+  const s = FU.initialState();
+  for (let i = 0; i < 40; i++) FU.pushHistory(s, { title: 't' + i });
+  eq(s.history.length, 30);
+  eq(s.history[0].title, 't39');
+});
+test('战役条目可见性：legacy 默认为玩家可见，可显式隐藏', function () {
+  const c = FU.normalizeCampaign({
+    name: '可见性测试',
+    clocks: [{ name: '公开命刻' }, { name: '暗命刻', visible: false }],
+    threads: [{ name: '公开线索' }, { name: '暗线索', visible: false }],
+    npcs: [{ name: '公开 NPC' }, { name: '暗 NPC', visible: false }],
+    sessions: [{ title: '公开团记' }, { title: '暗团记', visible: false }]
+  });
+  eq(c.clocks.map(function (x) { return x.visible; }), [true, false]);
+  eq(c.threads.map(function (x) { return x.visible; }), [true, false]);
+  eq(c.npcs.map(function (x) { return x.visible; }), [true, false]);
+  eq(c.sessions.map(function (x) { return x.visible; }), [true, false]);
+  const seed = FU.initialState().campaigns[0];
+  eq(seed.clocks.every(function (x) { return x.visible === true; }), true);
+});
+
+console.log('\n[10] 阿尔卡纳与造物');
+test('阿尔卡纳：图鉴填充、去重与唯一连结', function () {
+  const list = FU.normalizeArcana([
+    '熔炉奥灵',
+    { name: '自定义奥灵', domains: '测试领域', merge: '融合效果', dismiss: '遣散效果', active: true },
+    { name: '寒霜奥灵', active: true },
+    { name: '熔炉奥灵' },
+    { name: '', domains: '无效条目' }
+  ]);
+  eq(list.length, 3);
+  eq(list[0].name, '熔炉奥灵');
+  eq(list[0].domains, '火焰、热量、金属');
+  eq(list[0].merge.length > 0 && list[0].dismiss.length > 0, true);
+  eq(list[1].active, true);
+  eq(list[2].active, false);
+  eq(FU.normalizeHero({ name: '没有秘仪' }).arcana, []);
+  const capped = FU.normalizeArcana(Array.from({ length: 10 }, function (_, i) { return { name: '奥灵' + i }; }));
+  eq(capped.length, 6);
+});
+test('造物：字段归一化、进度夹取与上限', function () {
+  const list = FU.normalizeInventions([
+    { name: '滑翔翼', power: '2', scope: '自身', durability: '3', cost: '120', progress: '9', required: '4', flaw: '怕火', effect: '滑翔', note: '草图' },
+    { name: '滑翔翼', cost: -5 },
+    { name: '' }
+  ]);
+  eq(list.length, 2);
+  eq(list[0].cost, 120);
+  eq([list[0].progress, list[0].required], [4, 4]);
+  eq([list[0].power, list[0].scope, list[0].durability], ['2', '自身', '3']);
+  eq(list[1].cost, 0);
+  const capped = FU.normalizeInventions(Array.from({ length: 12 }, function (_, i) { return { name: '造物' + i }; }));
+  eq(capped.length, 8);
+});
+test('角色归一化保留阿尔卡纳与造物', function () {
+  const h = makeHero({
+    arcana: [{ name: '寒霜奥灵', active: true }],
+    inventions: [{ name: '测试造物', progress: 2, required: 6 }]
+  });
+  eq(h.arcana.length, 1);
+  eq(h.arcana[0].domains, '寒冷、冰冻、静默');
+  eq(h.arcana[0].active, true);
+  eq(h.inventions.length, 1);
+  eq([h.inventions[0].progress, h.inventions[0].required], [2, 6]);
+  const saved = FU.normalizeState({ heroes: [h], campaigns: [], activeCampaignId: null });
+  eq(saved.heroes[0].arcana[0].name, '寒霜奥灵');
+  eq(saved.heroes[0].inventions[0].name, '测试造物');
+});
+test('造物建造器：从文本推断档位并按规则计算成本与进度（含缺陷与最低 1 格）', function () {
+  const inferred = FU.normalizeInventions([
+    { name: '磁力靴', power: '中', scope: '个体', durability: '永久' },
+    { name: '消耗品', power: '大', scope: '小型', durability: '消耗品', flaw: '只能用一次', build: { flawed: true } }
+  ]);
+  eq(inferred[0].build, { power: 'medium', scope: 'self', durability: 'permanent', flawed: false });
+  eq(FU.inventionBuildCost(inferred[0].build), { cost: 1000, required: 10, flawed: false });
+  eq(inferred[1].build, { power: 'large', scope: 'small', durability: 'consumable', flawed: true });
+  eq(FU.inventionBuildCost(inferred[1].build), { cost: 600, required: 6, flawed: true });
+  eq(FU.inventionBuildCost({ power: 'large', scope: 'self', durability: 'permanent', flawed: true }), { cost: 1500, required: 15, flawed: true });
+  eq(FU.inventionBuildCost({ power: 'small', scope: 'self', durability: 'consumable', flawed: true }), { cost: 75, required: 1, flawed: true });
+  eq(FU.inventionBuildCost({ power: 'unknown', scope: 'self', durability: 'permanent' }), null);
+});
+test('造物进度账本：每日进度、条目归一化与持久化', function () {
+  const inv = FU.normalizeInventions([{
+    name: '测试造物', required: 10, progress: 2, power: '中', scope: '个体', durability: '永久性',
+    ledger: { workers: 2, tinkerers: 1, helpers: 2, entries: [{ delta: 5, note: '第 1 天', at: 1000 }, { delta: 0 }, null] }
+  }])[0];
+  eq(FU.inventionDailyProgress(inv.ledger), 5);
+  eq(inv.ledger.entries.length, 1);
+  eq([inv.ledger.entries[0].delta, inv.ledger.entries[0].note], [5, '第 1 天']);
+  eq(inv.build.durability, 'permanent');
+  const saved = FU.normalizeState({ heroes: [makeHero({ inventions: [inv] })], campaigns: [], activeCampaignId: null });
+  eq(FU.inventionDailyProgress(saved.heroes[0].inventions[0].ledger), 5);
+  eq(saved.heroes[0].inventions[0].ledger.entries[0].note, '第 1 天');
+  eq(FU.normalizeInventionLedger({ workers: -3, tinkerers: 99, helpers: 2.9 }).workers, 0);
+});
+
+console.log('\n[11] 装备设计、角色库与单角色档案');
+test('装备设计器：稀有武器价格、双手与职业武器', function () {
+  const base = FU.designItem({ kind: 'weapon', base: '铁锤', name: '火锤', hitPlus: 1, hrPlus: 4, damageType: '火', attrs: ['DEX', 'MIG'] });
+  eq(base.ok, true);
+  eq(base.item.cost, 600);
+  eq([base.item.hitBonus, base.item.hrBonus, base.item.damageType], [1, 10, '火']);
+  eq(base.item.attrs, ['DEX', 'MIG']);
+  eq([base.item.exclusive, base.item.req], [true, '近战武器']);
+  eq([base.item.custom, base.item.buyable, base.item.rare], [true, false, true]);
+  eq(base.item.design.base, '铁锤');
+  eq(base.breakdown.some(function (b) { return b.label === '伤害+4' && b.amount === 200; }), true);
+  const oneHand = FU.designItem({ kind: 'weapon', base: '链鞭', hands: 1 });
+  eq([oneHand.ok, oneHand.item.hrBonus, oneHand.item.hands, oneHand.item.cost, oneHand.item.exclusive], [true, 4, 1, 150, false]);
+  eq(FU.designItem({ kind: 'weapon', base: '手里剑', hands: 2 }).ok, false);
+  eq(FU.designItem({ kind: 'weapon', base: '钢匕首', hitPlus: 1 }).ok, false);
+  eq(FU.designItem({ kind: 'weapon', base: '徒手打击' }).ok, false);
+  const single = FU.designItem({ kind: 'weapon', base: '法杖', attrs: ['INS', 'INS'] });
+  eq([single.ok, single.item.cost], [true, 150]);
+  eq(FU.designItem({ kind: 'weapon', base: '短弓', traitId: 'hunter', p1: '野兽' }).item.cost, 500);
+});
+test('装备设计器：防具、盾牌、饰品与特性参数', function () {
+  const robe = FU.designItem({ kind: 'armor', base: '战斗束腰外衣', traitId: 'initiative' });
+  eq([robe.ok, robe.item.cost, robe.item.init, robe.item.trait], [true, 650, 0, '先攻提高']);
+  eq(robe.item.fx, { init: 4 });
+  const resist = FU.designItem({ kind: 'shield', base: '青铜盾牌', traitId: 'resist', p1: '火' });
+  eq([resist.ok, resist.item.cost, resist.item.traits], [true, 800, '你获得对火属性伤害的抗性。']);
+  eq(FU.designItem({ kind: 'shield', base: '青铜盾牌', traitId: 'resist' }).ok, false);
+  eq(FU.designItem({ kind: 'armor', base: '旅行装束', traitId: 'double-resist', p1: '火', p2: '火' }).ok, false);
+  const acc = FU.designItem({ kind: 'accessory', name: '鹰眼护符', traitId: 'accuracy' });
+  eq([acc.ok, acc.item.cost, acc.item.fx.hit, acc.item.kind, acc.item.req], [true, 1000, 1, 'accessory', null]);
+  eq(FU.designItem({ kind: 'accessory' }).ok, false);
+  const custom = FU.designItem({ kind: 'armor', base: '丝质衬衫', traitId: 'custom', traitName: '轻灵', traitText: '你的先攻+2。', traitCost: 200 });
+  eq([custom.ok, custom.item.cost, custom.item.trait, custom.item.traits], [true, 300, '轻灵', '你的先攻+2。']);
+});
+test('自制装备与饰品：不计预算，特性自动计入派生与攻击档案', function () {
+  const hammer = FU.designItem({ kind: 'weapon', base: '铁锤', name: '测试锤', hitPlus: 1, hrPlus: 4, damageType: '火' }).item;
+  const coat = FU.designItem({ kind: 'armor', base: '战斗束腰外衣', name: '测试外衣', traitId: 'initiative' }).item;
+  const belt = FU.designItem({ kind: 'accessory', name: '测试腰带', traitId: 'accuracy' }).item;
+  const hero = makeHero({
+    gear: { weapons: ['测试锤'], armor: '测试外衣', shield: null, accessory: '测试腰带',
+      customItems: [hammer, coat, belt], startingFunds: 100, extraSpend: 50 }
+  });
+  eq([hero.gear.accessory, hero.gear.customItems.length], ['测试腰带', 3]);
+  const d = FU.deriveHero(hero);
+  eq([d.spent, d.wallet], [0, 550]);
+  eq(d.itemFx, { pdef: 0, mdef: 0, init: 4, hit: 1, spell: 0 });
+  eq([d.accessoryName, d.init], ['测试腰带', 4]);
+  const p = FU.heroAttackProfiles(hero).find(function (x) { return x.name === '测试锤'; });
+  eq([p.hitBonus, p.hrBonus, p.damageType], [2, 10, '火']);
+  eq(FU.heroWarnings(hero).some(function (w) { return w.indexOf('未受训') >= 0 && w.indexOf('测试锤') >= 0; }), true);
+  const saved = FU.normalizeHero(JSON.parse(JSON.stringify(hero)));
+  eq(saved.gear.accessory, '测试腰带');
+  eq(saved.gear.customItems[0].design.base, '铁锤');
+  eq(FU.heroAttackProfiles(saved).find(function (x) { return x.name === '测试锤'; }).hitBonus, 2);
+});
+test('稀有范例装备：特性数值自动计入，预算只算基础装备', function () {
+  const h = makeHero({ gear: { weapons: [], armor: '大法师长袍', shield: '金刚盾', accessory: '术士之戒', customItems: [] } });
+  const d = FU.deriveHero(h);
+  eq([d.spent, d.wallet], [0, 500]);
+  eq(d.itemFx, { pdef: 0, mdef: 1, init: 0, hit: 0, spell: 1 });
+  eq([d.accessoryName, d.init], ['术士之戒', -2]);
+  const saved = FU.normalizeState({ heroes: [h], campaigns: [], heroLibrary: [] });
+  eq(saved.heroes[0].gear.accessory, '术士之戒');
+});
+test('徒手打击自动拥有，临时武器可装备：0 z 且不占预算', function () {
+  const free = makeHero({ gear: { weapons: ['临时武器(近战)'], armor: '无甲', shield: null } });
+  eq(free.gear.weapons, ['临时武器(近战)']);
+  const d = FU.deriveHero(free);
+  eq([d.spent, d.wallet], [0, 500]);
+  eq(FU.heroAttackProfiles(free).map(function (x) { return x.name; }), ['徒手打击', '临时武器(近战)']);
+  const p = FU.heroAttackProfiles(free).find(function (x) { return x.name === '临时武器(近战)'; });
+  eq([p.hrBonus, p.damageType, p.description], [2, '物理', '攻击后损坏']);
+  const saved = FU.normalizeHero(JSON.parse(JSON.stringify(free)));
+  eq(saved.gear.weapons, ['临时武器(近战)']);
+  const unarmedOnly = makeHero({ gear: { weapons: ['徒手打击'], armor: '无甲', shield: null } });
+  eq(unarmedOnly.gear.weapons, []);
+  eq(FU.heroAttackProfiles(unarmedOnly).map(function (x) { return x.name; }), ['徒手打击']);
+});
+test('预算口径开关：默认不计稀有/自制/饰品，开启后计入预算并扣钱包', function () {
+  const hammer = FU.designItem({ kind: 'weapon', base: '铁锤', name: '预算锤', hrPlus: 4 }).item;
+  const coat = FU.designItem({ kind: 'armor', base: '战斗束腰外衣', name: '预算外衣', traitId: 'initiative' }).item;
+  const belt = FU.designItem({ kind: 'accessory', name: '预算腰带', traitId: 'accuracy' }).item;
+  const gearBase = { weapons: ['预算锤'], armor: '预算外衣', shield: null, accessory: '预算腰带',
+    customItems: [hammer, coat, belt], startingFunds: 100, extraSpend: 50 };
+  const rareSum = hammer.cost + coat.cost + belt.cost;
+  const off = makeHero({ gear: Object.assign({}, gearBase, { includeRare: false }) });
+  const dOff = FU.deriveHero(off);
+  eq([dOff.spent, dOff.baseSpent, dOff.rareCost, dOff.wallet, dOff.includeRare], [0, 0, rareSum, 550, false]);
+  const on = makeHero({ gear: Object.assign({}, gearBase, { includeRare: true }) });
+  const dOn = FU.deriveHero(on);
+  eq([dOn.spent, dOn.baseSpent, dOn.rareCost, dOn.wallet, dOn.includeRare], [rareSum, 0, rareSum, 550 - rareSum, true]);
+  eq(FU.normalizeHero(JSON.parse(JSON.stringify(on))).gear.includeRare, true);
+  eq(FU.heroWarnings(on).some(function (w) { return w.indexOf('超过初始预算') >= 0; }), true);
+  eq(FU.normalizeHero(JSON.parse(JSON.stringify(off))).gear.includeRare, false);
+  const withBase = makeHero({ gear: { weapons: ['青铜剑'], armor: '旅行装束', shield: '符文盾牌',
+    includeRare: true, startingFunds: 0, extraSpend: 0 } });
+  const dBase = FU.deriveHero(withBase);
+  eq([dBase.spent, dBase.baseSpent, dBase.rareCost, dBase.wallet], [450, 450, 0, 50]);
+});
+test('角色库与单角色导出导入', function () {
+  const hero = makeHero({ name: '库中角色' });
+  const file = FU.exportHero(hero);
+  eq(file.format, 'fu-adventure-toolbox-hero');
+  eq(file.hero.name, '库中角色');
+  const imported = FU.importHero(JSON.stringify(file));
+  eq([imported.ok, imported.hero.name, imported.hero.id === hero.id], [true, '库中角色', false]);
+  eq(FU.importHero(file, { keepId: true }).hero.id, hero.id);
+  eq(FU.importHero('not json').ok, false);
+  eq(FU.importHero({ nope: true }).ok, false);
+  eq(FU.importHero({ format: 'fu-adventure-toolbox-backup', state: {} }).ok, false);
+  const st = FU.normalizeState({ heroes: [], heroLibrary: [hero, hero, { name: '坏数据', classes: [] }], campaigns: [] });
+  eq(st.heroLibrary.length, 3);
+  eq(st.heroLibrary[0].id === st.heroLibrary[1].id, false);
+  eq(st.heroLibrary[2].name, '坏数据');
+  eq(FU.initialState().heroLibrary, []);
+});
+test('职业资源：列表校验、默认值与计数', function () {
+  eq(FU.resourceList.length, 148);
+  eq(FU.RESOURCE_LISTS.sigils.kind, '符印');
+  const hero = makeHero({ resources: {
+    sigils: ['咒缚符印', '咒缚符印', '不存在的符印'],
+    dances: ['天使之舞'],
+    tones: ['火焰', '不存在'],
+    timbres: ['沉静'],
+    beastForms: ['两栖型'],
+    psychicGifts: ['千里眼'],
+    seeds: ['极地水仙'],
+    necroPoints: 7, tradePoints: 3, brainClock: 9,
+    ingredients: { bitter: 2, salty: 1, any: 5 }
+  } });
+  eq(hero.resources.sigils, ['咒缚符印']);
+  eq(hero.resources.dances, ['天使之舞']);
+  eq(hero.resources.tones, ['火焰']);
+  eq(hero.resources.timbres, ['沉静']);
+  eq(hero.resources.beastForms, ['两栖型']);
+  eq(hero.resources.psychicGifts, ['千里眼']);
+  eq(hero.resources.seeds, ['极地水仙']);
+  eq([hero.resources.necroPoints, hero.resources.tradePoints, hero.resources.brainClock], [7, 3, 4]);
+  eq(hero.resources.ingredients, { bitter: 2, salty: 1, sour: 0, sweet: 0, umami: 0, any: 5 });
+  const old = makeHero({});
+  eq(old.resources.dances, []);
+  eq(old.resources.ingredients.any, 0);
+  eq(FU.resourceByName.get('魔种|极地水仙').class, '园艺师');
+});
+
+test('职业来源：28 个职业全部标注，且按扩展分组', function () {
+  eq(data.classSources, ['核心规则书', '高度奇幻', '科技奇幻', '自然奇幻', '奖励内容']);
+  eq(FU.classList.length, 28);
+  eq(FU.classList.filter(function (c) { return !c.source; }).length, 0);
+  const by = {};
+  FU.classList.forEach(function (c) { by[c.source] = (by[c.source] || 0) + 1; });
+  eq(by, { '核心规则书': 15, '高度奇幻': 4, '科技奇幻': 3, '自然奇幻': 4, '奖励内容': 2 });
+  eq(FU.classByName.get('元素师').source, '核心规则书');
+  eq(FU.classByName.get('符印使').source, '高度奇幻');
+  eq(FU.classByName.get('机师').source, '科技奇幻');
+  eq(FU.classByName.get('美食家').source, '自然奇幻');
+  eq(FU.classByName.get('死灵法师').source, '奖励内容');
+  eq(FU.classByName.get('卡牌大师').source, '奖励内容');
+});
+
+test('关联英雄技能：按职业标签索引，扩展与奖励内容都能查到', function () {
+  const linked = FU.classHeroSkills('秘仪师');
+  eq(linked.length, 7);
+  eq(linked.map(function (h) { return h.name; }).sort(), ['奥灵启示', '奥灵共鸣', '奥灵献祭', '大召唤术', '封禁仪式', '符咒精通', '辉光师折射'].sort());
+  const bySource = {};
+  linked.forEach(function (h) { bySource[h.source] = (bySource[h.source] || 0) + 1; });
+  eq(bySource, { '核心规则': 2, '万圣节': 2, '圣诞节': 1, '史诗奇幻': 1, '自然奇幻': 1 });
+  assert(linked.every(function (h) { return (h.tags || []).indexOf('秘仪师') >= 0; }), '返回的技能都必须以该职业为前提');
+  eq(FU.classHeroSkills('奥灵使').length, 7, '旧职业名别名也能查到关联技能');
+  eq(FU.classHeroSkills('不存在的职业').length, 0);
+  eq(FU.classHeroSkills('').length, 0);
+  const withExt = FU.classList.filter(function (c) {
+    return FU.classHeroSkills(c.name).some(function (h) { return h.source && h.source !== '核心规则'; });
+  });
+  assert(withExt.length > 0, '应至少有一个职业通过扩展获得英雄技能');
+});
+
+test('角色体检：起始 2–3 个职业、非精通职业不得超过 3 个，且不再截断第 6 个职业', function () {
+  const one = makeHero({ classes: [{ name: '元素师', ranks: { '元素魔法': 1 } }] });
+  eq(one.classes.length, 1);
+  const oneWarns = FU.heroWarnings(one);
+  assert(oneWarns.some(function (w) { return w.indexOf('2–3 个职业') >= 0; }), '单职业应提示起始 2–3 个职业');
+
+  const sixRaw = makeHero({ classes: [
+    { name: '元素师', ranks: { '元素魔法': 1 } },
+    { name: '舞者', ranks: { '舞蹈': 1 } },
+    { name: '咏唱师', ranks: { '魔法咏唱': 1 } },
+    { name: '符印使', ranks: { '魔法符印': 1 } },
+    { name: '美食家', ranks: { '烹饪': 1 } },
+    { name: '商人', ranks: { '保质期': 1 } }
+  ] });
+  eq(sixRaw.classes.length, 6);
+  eq(sixRaw.classes.map(function (c) { return c.name; }), ['元素师', '舞者', '咏唱师', '符印使', '美食家', '商人']);
+  const sixWarns = FU.heroWarnings(sixRaw);
+  assert(sixWarns.some(function (w) { return w.indexOf('非精通职业有 6 个') >= 0; }), '6 个非精通职业应被提示');
+  assert(!sixWarns.some(function (w) { return w.indexOf('2–3 个职业') >= 0; }), '6 个职业不应提示起始职业数');
+
+  const masterRaw = makeHero({ classes: [
+    { name: '元素师', ranks: { '元素魔法': 10 } },
+    { name: '舞者', ranks: { '舞蹈': 10 } },
+    { name: '咏唱师', ranks: { '魔法咏唱': 10 } },
+    { name: '美食家', ranks: { '烹饪': 1 } }
+  ] });
+  eq(masterRaw.classes.length, 4);
+  eq(masterRaw.classes.map(function (c) { return FU.classLevel(c); }), [10, 10, 10, 1]);
+  const masterWarns = FU.heroWarnings(masterRaw);
+  assert(!masterWarns.some(function (w) { return w.indexOf('非精通职业') >= 0; }), '3 个精通 + 1 个非精通不应触发上限提示');
+  eq(masterWarns.length, 0);
+});
+
+test('来源标注：法术 / 装备 / 魔物 / 阿尔卡纳均来自核心规则书，职业资源随职业来源', function () {
+  function onlyCore(list, label) {
+    assert(list.length > 0, label + ' 列表不应为空');
+    list.forEach(function (item) {
+      eq(item.source, '核心规则书', label + '「' + item.name + '」应标注核心规则书');
+    });
+  }
+  eq(FU.spellList.length, 38);
+  eq(FU.equipmentList.length, 95);
+  eq(FU.bestiaryList.length, 56);
+  eq(FU.arcanaList.length, 19);
+  onlyCore(FU.spellList, '法术');
+  onlyCore(FU.equipmentList, '装备');
+  onlyCore(FU.bestiaryList, '魔物');
+  onlyCore(FU.arcanaList, '阿尔卡纳');
+  eq(FU.arcanaByName.get('熔炉奥灵').source, '核心规则书');
+  eq(FU.spellByName.get('巨岩').source, '核心规则书');
+
+  const byClass = {};
+  const bySource = {};
+  FU.resourceList.forEach(function (r) {
+    assert(r.source, '职业资源「' + r.name + '」应有来源');
+    byClass[r.class] = r.source;
+    bySource[r.source] = (bySource[r.source] || 0) + 1;
+  });
+  eq(FU.resourceList.length, 148);
+  eq(byClass['符印使'], '高度奇幻');
+  eq(byClass['咏唱师'], '高度奇幻');
+  eq(byClass['念力师'], '科技奇幻');
+  eq(byClass['园艺师'], '自然奇幻');
+  eq(byClass['死灵法师'], '奖励内容');
+  eq(byClass['秘仪师'], '核心规则书');
+  assert(bySource['核心规则书'] > 0 && bySource['高度奇幻'] > 0 && bySource['奖励内容'] > 0, '职业资源应覆盖多种来源');
+});
+
+console.log('\n========== 结果 ==========');
+console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
+process.exitCode = failed ? 1 : 0;

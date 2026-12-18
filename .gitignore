@@ -1,0 +1,14 @@
+# 本地回归与截图产物（保留脚本本身）
+_qa/profiles/
+_qa/shots/
+_qa/tmp/
+_qa/agent-table/*-results.json
+
+# 临时目录与系统垃圾
+_round*_tmp/
+tools/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini

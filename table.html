@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="最终物语 · 冒险工具箱的玩家牌桌：实时查看战役、冲突、小队与命刻，掷双属性检定，共享公开掷骰流。">
+  <title>玩家牌桌 · 最终物语 · 冒险工具箱</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f3a31'/%3E%3Cpath d='M32 8l5.5 18.5L56 32l-18.5 5.5L32 56l-5.5-18.5L8 32l18.5-5.5z' fill='%23d9bd86'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%231f3a31'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/room.css">
+<link rel="stylesheet" href="/tavern.css">
+</head>
+<body class="tt">
+  <a class="tt-skip" href="#tt-main">跳到主要内容</a>
+
+  <div class="tt-boot" id="boot" role="status">
+    <div class="tt-boot-star" aria-hidden="true">✦</div>
+    <p>正在展开牌桌……</p>
+  </div>
+
+  <div class="tt-app" id="app">
+    <header class="tt-topbar">
+      <div class="tt-topbar-in">
+        <div class="tt-brand">
+          <span class="tt-brand-mark" aria-hidden="true">✦</span>
+          <span class="tt-brand-text">
+            <span class="tt-brand-en">FABULA ULTIMA</span>
+            <span class="tt-brand-zh">冒险工具箱 · 玩家牌桌</span>
+          </span>
+        </div>
+        <div class="tt-top-meta">
+          <span class="tt-room-chip">房间 <b id="room-code">—</b></span>
+          <span class="tt-conn" id="conn" data-state="idle" role="status" aria-live="polite">
+            <span class="tt-conn-dot" aria-hidden="true"></span><span id="conn-text">连接中</span>
+          </span>
+        </div>
+        <div class="tt-who" id="who" hidden>
+          <span class="tt-who-item"><span class="tt-who-k">玩家</span><b id="who-name"></b></span>
+          <span class="tt-who-sep" aria-hidden="true">·</span>
+          <span class="tt-who-item"><span class="tt-who-k">我的英雄</span><b id="who-hero"></b></span>
+          <button class="tt-btn tt-btn-ghost-dark tt-btn-sm" id="btn-exit" type="button">退出桌边</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="tt-conn-strip" id="conn-strip" role="status" aria-live="polite" hidden>
+      <span class="tt-ico" id="conn-strip-ico" aria-hidden="true"></span>
+      <span id="conn-strip-text"></span>
+    </div>
+
+    <main class="tt-main" id="tt-main" tabindex="-1">
+      <div class="tt-missing" id="screen-missing" hidden>
+        <div class="tt-missing-mark" aria-hidden="true">✦</div>
+        <p class="tt-kicker">ROOM NOT FOUND</p>
+        <h1 class="tt-missing-title" id="missing-title">找不到这间牌桌</h1>
+        <p class="tt-missing-text" id="missing-text">房间不存在或已刷新，请向 GM 要新链接。</p>
+        <span class="tt-missing-tip" id="missing-tip">向 GM 索要最新的邀请链接即可重新入座。</span>
+      </div>
+
+      <div id="screen-table" hidden>
+        <div class="tt-tabs" role="tablist" aria-label="牌桌视图">
+          <button class="tt-tab is-active" id="tab-table" type="button" role="tab" aria-selected="true" aria-controls="pane-table" data-tt-view="table">牌桌</button>
+          <button class="tt-tab" id="tab-tavern" type="button" role="tab" aria-selected="false" aria-controls="pane-tavern" data-tt-view="tavern">冒险酒馆<span class="tt-tab-badge" id="tab-tavern-badge" hidden></span></button>
+        </div>
+
+        <div id="pane-table" role="tabpanel" aria-labelledby="tab-table">
+        <section class="tt-campaign" id="campaign" aria-labelledby="campaign-title" hidden>
+          <div class="tt-campaign-art" aria-hidden="true">
+            <span class="tt-orbit o1"></span>
+            <span class="tt-orbit o2"></span>
+            <span class="tt-orbit o3"></span>
+            <span class="tt-spark sp1"></span>
+            <span class="tt-spark sp2"></span>
+            <span class="tt-spark sp3"></span>
+            <span class="tt-spark sp4"></span>
+            <span class="tt-spark sp5"></span>
+          </div>
+          <div class="tt-campaign-inner">
+            <p class="tt-campaign-eyebrow">FABULA ULTIMA · 玩家牌桌</p>
+            <h1 class="tt-campaign-title" id="campaign-title"></h1>
+            <p class="tt-campaign-summary" id="campaign-summary"></p>
+            <div class="tt-campaign-meta" id="campaign-meta"></div>
+          </div>
+        </section>
+
+        <section class="tt-panel" id="waiting-panel" aria-labelledby="waiting-title" hidden>
+          <div class="tt-panel-head">
+            <div>
+              <p class="tt-kicker">BEFORE THE GAME</p>
+              <h2 id="waiting-title">GM 尚未发牌</h2>
+            </div>
+            <span class="tt-panel-mark" data-icon="feather" aria-hidden="true"></span>
+          </div>
+          <p class="tt-waiting-lead">GM 还没把战役发到牌桌上，稍等片刻。发牌之后，战役、冲突、小队与命刻都会自动出现在这里。</p>
+          <h3 class="tt-waiting-sub">已经入座的冒险者</h3>
+          <div class="tt-seat-list" id="waiting-seats"></div>
+          <div class="tt-empty tt-waiting-note">
+            <span class="tt-ico" data-icon="refresh" aria-hidden="true"></span>
+            <span>牌桌会保持连接，GM 一发送战役资料就会自动刷新。</span>
+          </div>
+        </section>
+
+        <div class="tt-layout" id="layout" hidden>
+          <div class="tt-col-main">
+            <section class="tt-panel tt-combat" id="combat-panel" aria-labelledby="combat-title">
+              <div id="combat-body"></div>
+            </section>
+
+            <section class="tt-panel" id="party-panel" aria-labelledby="party-title">
+              <div class="tt-panel-head">
+                <div>
+                  <p class="tt-kicker">THE PARTY</p>
+                  <h2 id="party-title">小队成员</h2>
+                  <p class="tt-panel-note" id="party-note">英雄卡由 GM 发到牌桌，认领情况实时同步。</p>
+                </div>
+                <div class="tt-party-tools">
+                  <label for="claim-select">我的英雄</label>
+                  <select class="tt-select tt-select-sm" id="claim-select"></select>
+                </div>
+              </div>
+              <p class="tt-inline-error" id="claim-error" role="alert" hidden></p>
+              <div class="tt-heroes" id="heroes"></div>
+            </section>
+
+            <section class="tt-lore-grid" id="lore" aria-label="战役资料">
+              <div class="tt-panel">
+                <div class="tt-panel-head">
+                  <div>
+                    <p class="tt-kicker">CLOCKS</p>
+                    <h2>命刻</h2>
+                  </div>
+                  <span class="tt-count-note" id="clocks-count"></span>
+                </div>
+                <div class="tt-clocks" id="clocks"></div>
+              </div>
+              <div class="tt-panel">
+                <div class="tt-panel-head">
+                  <div>
+                    <p class="tt-kicker">THREADS</p>
+                    <h2>线索</h2>
+                  </div>
+                  <span class="tt-count-note" id="threads-count"></span>
+                </div>
+                <div class="tt-threads" id="threads"></div>
+              </div>
+              <div class="tt-panel">
+                <div class="tt-panel-head">
+                  <div>
+                    <p class="tt-kicker">NPCS</p>
+                    <h2>登场人物</h2>
+                  </div>
+                  <span class="tt-count-note" id="npcs-count"></span>
+                </div>
+                <div class="tt-npc-grid" id="npcs"></div>
+              </div>
+              <div class="tt-panel">
+                <div class="tt-panel-head">
+                  <div>
+                    <p class="tt-kicker">SESSION LOG</p>
+                    <h2>团记</h2>
+                  </div>
+                  <span class="tt-count-note" id="sessions-count"></span>
+                </div>
+                <div class="tt-sessions" id="sessions"></div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="tt-aside" aria-label="掷骰与记录">
+            <section class="tt-panel tt-roller-panel" id="roller-panel" aria-labelledby="roller-title">
+              <div class="tt-panel-head">
+                <div>
+                  <p class="tt-kicker">ROLL</p>
+                  <h2 id="roller-title">掷骰检定</h2>
+                  <p class="tt-panel-note">普通双属性检定，结果会同步给全桌。</p>
+                </div>
+                <span class="tt-panel-mark" data-icon="dice" aria-hidden="true"></span>
+              </div>
+              <div class="tt-locked" id="roll-locked" hidden>
+                <span class="tt-ico" data-icon="alert" aria-hidden="true"></span>
+                <span id="roll-locked-text">英雄卡还没发到牌桌，暂时无法掷骰。</span>
+              </div>
+              <form id="roll-form" novalidate>
+                <div class="tt-field">
+                  <label for="roll-hero">英雄</label>
+                  <select class="tt-select" id="roll-hero" name="hero"></select>
+                </div>
+                <div class="tt-roll-attrs">
+                  <div class="tt-field">
+                    <label for="roll-attr-a">属性 A</label>
+                    <select class="tt-select" id="roll-attr-a" name="attrA"></select>
+                  </div>
+                  <div class="tt-field">
+                    <label for="roll-attr-b">属性 B</label>
+                    <select class="tt-select" id="roll-attr-b" name="attrB"></select>
+                  </div>
+                </div>
+                <div class="tt-field">
+                  <label for="roll-dl"><span>难度 DL</span><small>1–40</small></label>
+                  <div class="tt-dl-row">
+                    <div class="tt-dl-quick" role="group" aria-label="常用难度">
+                      <button class="tt-dl-btn" type="button" data-dl="7">7</button>
+                      <button class="tt-dl-btn" type="button" data-dl="10">10</button>
+                      <button class="tt-dl-btn" type="button" data-dl="13">13</button>
+                      <button class="tt-dl-btn" type="button" data-dl="16">16</button>
+                    </div>
+                    <input class="tt-input tt-dl-input" id="roll-dl" name="dl" type="number" inputmode="numeric" min="1" max="40" step="1" value="10" aria-label="自定义难度 DL">
+                  </div>
+                </div>
+                <div class="tt-field">
+                  <label for="roll-mod"><span>修正值</span><small>-20 至 30</small></label>
+                  <div class="tt-mod-row">
+                    <button class="tt-step" id="roll-mod-dec" type="button" aria-label="修正值减一">−</button>
+                    <input class="tt-input tt-mod-input" id="roll-mod" name="mod" type="number" inputmode="numeric" min="-20" max="30" step="1" value="0" aria-label="修正值">
+                    <button class="tt-step" id="roll-mod-inc" type="button" aria-label="修正值加一">＋</button>
+                  </div>
+                </div>
+                <p class="tt-roll-preview" id="roll-preview" aria-live="polite"></p>
+                <p class="tt-error" id="roll-error" role="alert" hidden></p>
+                <button class="tt-btn tt-btn-primary tt-btn-lg tt-btn-block" id="roll-submit" type="submit">掷骰检定</button>
+              </form>
+              <p class="tt-roller-note">攻击、伤害与资源变动由 GM 在控制台结算；这里只掷普通双属性检定。</p>
+            </section>
+
+            <section class="tt-latest is-empty" id="latest-panel" aria-live="polite" aria-atomic="true" aria-label="最近结果">
+              <div id="latest-body"></div>
+            </section>
+
+            <section class="tt-panel tt-feed-panel" id="feed-panel" aria-labelledby="feed-title">
+              <div class="tt-panel-head">
+                <div>
+                  <p class="tt-kicker">ROLL LOG</p>
+                  <h2 id="feed-title">公开掷骰流</h2>
+                  <p class="tt-panel-note">玩家检定与 GM 公开记录，按时间倒序。</p>
+                </div>
+                <span class="tt-feed-count" id="feed-count"></span>
+              </div>
+              <div class="tt-feed-list" id="feed"></div>
+            </section>
+          </aside>
+        </div>
+        </div>
+
+        <div class="tt-tavern" id="pane-tavern" role="tabpanel" aria-labelledby="tab-tavern" hidden>
+          <section class="tt-tavern-chat" aria-labelledby="tavern-title">
+            <header class="tt-tavern-head">
+              <div>
+                <p class="tt-tavern-eyebrow">THE ADVENTURER'S TAVERN</p>
+                <h1 class="tt-tavern-title" id="tavern-title">冒险酒馆</h1>
+                <p class="tt-tavern-sub">围炉而坐。角色的话记在英雄名下，场外的话说给同桌的人听。</p>
+              </div>
+              <div class="tt-tavern-live" id="tavern-live">
+                <span class="tt-tavern-dot" aria-hidden="true"></span>
+                <span id="tavern-live-text">正在点灯…</span>
+              </div>
+            </header>
+            <section class="tt-stage" id="tavern-stage" aria-label="冒险舞台">
+              <div class="tt-stage-frame" id="stage-frame">
+                <div class="tt-stage-bg" id="stage-bg" aria-hidden="true"></div>
+                <div class="tt-stage-empty" id="stage-empty">
+                  <span class="tt-stage-empty-mark" aria-hidden="true">✦</span>
+                  <p id="stage-empty-text">GM 还没有布置舞台。</p>
+                </div>
+                <div class="tt-stage-cast" id="stage-cast" aria-hidden="true"></div>
+                <figure class="tt-stage-cg" id="stage-cg" hidden>
+                  <div class="tt-stage-cg-bg" id="stage-cg-bg" aria-hidden="true"></div>
+                  <img id="stage-cg-img" alt="">
+                </figure>
+                <div class="tt-stage-bubble" id="stage-bubble" hidden aria-hidden="true">
+                  <span class="tt-stage-bubble-name" id="stage-bubble-name"></span>
+                  <p class="tt-stage-bubble-text" id="stage-bubble-text"></p>
+                </div>
+                <div class="tt-stage-tools">
+                  <button class="tt-stage-tool" id="stage-cg-zoom" type="button" hidden>看大图</button>
+                  <button class="tt-stage-tool" id="stage-cg-toggle" type="button" hidden>收起 CG</button>
+                </div>
+                <button class="tt-stage-tool tt-stage-portrait-btn" id="stage-portrait-btn" type="button" hidden>更换我的立绘</button>
+                <input id="stage-portrait-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                <p class="tt-stage-note" id="stage-note" role="status" aria-live="polite"></p>
+              </div>
+              <div class="tt-stage-caption" id="stage-caption" hidden>
+                <strong class="tt-stage-caption-title" id="stage-caption-title"></strong>
+                <span class="tt-stage-caption-text" id="stage-caption-text"></span>
+              </div>
+            </section>
+            <div class="tt-tavern-log" id="tavern-log" role="log" aria-live="off" aria-label="酒馆聊天记录" tabindex="0"></div>
+            <p class="sr-only" id="tavern-announce" aria-live="polite" aria-atomic="true"></p>
+            <p class="tt-tavern-error" id="tavern-error" role="alert" hidden></p>
+            <form class="tt-tavern-compose" id="tavern-form" novalidate>
+              <div class="tt-tavern-as" id="tavern-as"></div>
+              <div class="tt-tavern-modes" role="group" aria-label="发言身份">
+                <button class="tt-tavern-mode is-active" id="tavern-mode-ic" type="button" aria-pressed="true">以角色发言</button>
+                <button class="tt-tavern-mode" id="tavern-mode-ooc" type="button" aria-pressed="false">场外</button>
+              </div>
+              <label class="sr-only" for="tavern-input">发言内容</label>
+              <textarea class="tt-tavern-input" id="tavern-input" name="text" rows="2" maxlength="2000" placeholder="说点什么……"></textarea>
+              <div class="tt-tavern-sendrow">
+                <span class="tt-tavern-hint">Enter 发送 · Shift+Enter 换行</span>
+            <button class="tavern-send" id="tavern-send" type="submit">发送</button>
+              </div>
+            </form>
+          </section>
+          <aside class="tt-tavern-side" aria-label="酒馆侧栏">
+            <section class="tt-panel">
+              <div class="tt-panel-head">
+                <div>
+                  <p class="tt-kicker">AROUND THE FIRE</p>
+                  <h2>酒馆里的人</h2>
+                  <p class="tt-panel-note" id="tavern-people-note">在线与认领情况实时同步。</p>
+                </div>
+                <span class="tt-panel-mark" data-icon="users" aria-hidden="true"></span>
+              </div>
+              <div class="tt-seat-list" id="tavern-people"></div>
+            </section>
+            <section class="tt-panel tt-tavern-tip">
+              <p class="tt-kicker">TABLE RULES</p>
+              <h2>怎么用酒馆</h2>
+              <ul class="tt-tavern-tip-list">
+                <li>认领了英雄，才能以英雄的名字和口吻说话；没认领时只能场外发言。</li>
+                <li>GM 的旁白、NPC 台词和系统消息由 GM 发出，玩家不能冒名。</li>
+                <li>在「牌桌」掷出的公开检定会自动落进酒馆。</li>
+                <li>聊天记录只保存在本次开团期间，关团就散场。</li>
+              </ul>
+              <button class="tt-btn tt-btn-ghost tt-btn-sm" id="tavern-go-roll" type="button">去牌桌掷骰</button>
+            </section>
+          </aside>
+        </div>
+      </div>
+
+      <p class="tt-footer">
+        <span>最终物语 · 冒险工具箱 — 玩家牌桌</span>
+        <span class="tt-footer-quote">「让骰子决定发生了什么，由你来决定它意味着什么。」</span>
+      </p>
+    </main>
+  </div>
+
+  <dialog class="tt-gate" id="gate" aria-labelledby="gate-title">
+    <div class="tt-gate-card">
+      <div class="tt-gate-art">
+        <div class="tt-campaign-art" aria-hidden="true">
+          <span class="tt-orbit o1"></span>
+          <span class="tt-orbit o2"></span>
+          <span class="tt-spark sp1"></span>
+          <span class="tt-spark sp2"></span>
+          <span class="tt-spark sp4"></span>
+        </div>
+        <p class="tt-gate-eyebrow">✦ FABULA ULTIMA · 玩家牌桌</p>
+        <h1 class="tt-gate-title" id="gate-title">入座，冒险开场</h1>
+        <div class="tt-gate-campaign">
+          <p class="tt-gate-campaign-name" id="gate-campaign-name"></p>
+          <p class="tt-gate-campaign-text" id="gate-campaign-text"></p>
+        </div>
+        <div class="tt-gate-facts" id="gate-facts"></div>
+        <p class="tt-gate-foot-art">你只能看到 GM 公开的战役资料。牌桌上的变化会实时同步。</p>
+      </div>
+      <form class="tt-gate-form" id="join-form" novalidate>
+        <p class="tt-gate-lead">留下你的名字，选一位英雄入座，也可以先旁观。入座后，GM 发牌、冲突与掷骰结果都会实时出现在这张牌桌上。</p>
+        <p class="tt-gate-notice" id="gate-notice" role="status" hidden></p>
+        <p class="tt-error tt-gate-error" id="gate-error" role="alert" hidden></p>
+        <button class="tt-btn tt-btn-ghost tt-btn-sm" id="gate-retry" type="button" hidden>重新连接</button>
+        <div class="tt-field">
+          <label for="join-name"><span>昵称 <span class="tt-req">必填</span></span><small>1–16 个字符</small></label>
+          <input class="tt-input tt-input-lg" id="join-name" name="name" type="text" maxlength="16" autocomplete="nickname" placeholder="例如：小明" required>
+        </div>
+        <div class="tt-field">
+          <label for="join-hero"><span>认领英雄 <span class="tt-opt">可选</span></span></label>
+          <select class="tt-select" id="join-hero" name="hero"></select>
+          <p class="tt-hint">已被认领的英雄请换一位，或先旁观；入座之后也可以随时更换。</p>
+        </div>
+        <button class="tt-btn tt-btn-gold tt-btn-lg tt-btn-block tt-gate-submit" id="gate-submit" type="submit">坐到牌桌边</button>
+        <p class="tt-gate-foot">刷新页面会自动回到你的座位。离开时可在牌桌右上角退出。</p>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="tt-dialog" id="leave-dialog" aria-labelledby="leave-title">
+    <div class="tt-dialog-body">
+      <p class="tt-kicker">LEAVE THE TABLE</p>
+      <h2 class="tt-dialog-title" id="leave-title">离开桌边？</h2>
+      <p class="tt-dialog-text">离开后你会放下座位，认领的英雄将重新空出，再回来需要重新入座。其他玩家不受影响。</p>
+      <div class="tt-dialog-actions">
+        <button class="tt-btn tt-btn-ghost" id="leave-cancel" type="button">留在桌边</button>
+        <button class="tt-btn tt-btn-danger" id="leave-confirm" type="button">确认离开</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="tt-lightbox" id="stage-lightbox" aria-labelledby="stage-lightbox-title">
+    <div class="tt-lightbox-body">
+      <button class="tt-lightbox-close" id="stage-lightbox-close" type="button" aria-label="关闭大图">×</button>
+      <img class="tt-lightbox-img" id="stage-lightbox-img" alt="">
+      <div class="tt-lightbox-caption">
+        <strong id="stage-lightbox-title"></strong>
+        <p id="stage-lightbox-text"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="tt-noscript">这张牌桌需要启用 JavaScript 才能运行。请启用后刷新页面。</div>
+  </noscript>
+  <script src="/table.js"></script>
+</body>
+</html>
