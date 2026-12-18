@@ -1,6 +1,10 @@
 'use strict';
 
 (function () {
+  'use strict';
+  const FU = (typeof window !== 'undefined' && typeof window.buildFU === 'function' && window.FU_DATA)
+    ? window.buildFU(window.FU_DATA)
+    : null;
   const ATTRS = [
     { key: 'dex', name: '灵巧', en: 'DEX' },
     { key: 'ins', name: '洞察', en: 'INS' },
@@ -57,7 +61,9 @@
     rollerHeroSig: '', rollerAttrSig: '', openSessions: new Map(),
     view: 'table', chat: [], chatLoaded: false, chatUnread: 0,
     chatMode: 'ic', chatSending: false, chatError: '', chatFresh: new Set(),
-    stage: null, stageLoaded: false, stageCgDismissed: null, stageUploading: false, stageNoteTimer: null
+    stage: null, stageLoaded: false, stageCgDismissed: null, stageUploading: false, stageNoteTimer: null,
+    myHero: null, myHeroLoaded: false, myRequests: [], myRequestsLoaded: false,
+    heroRequestSending: false, heroRequestError: ''
   };
   let els = {};
 
@@ -479,6 +485,9 @@
     bindEvent(es, 'chat-remove', handleChatRemove);
     bindEvent(es, 'chat-clear', handleChatClear);
     bindEvent(es, 'stage', handleStage);
+    bindEvent(es, 'hero', handleHero);
+    bindEvent(es, 'requests', handleRequests);
+    bindEvent(es, 'request', handleRequest);
     bindEvent(es, 'removed', handleRemoved);
   }
 
@@ -521,6 +530,22 @@
     state.gmKnown = true;
     state.gmOnline = !!(data && data.gmOnline);
     ensureSelfInPlayers();
+    if (state.you) {
+      const self = state.players.find(function (p) { return p && String(p.id) === String(state.you.id); });
+      if (self) {
+        const nextHeroId = self.heroId ? String(self.heroId) : '';
+        const currentHeroId = state.you.heroId ? String(state.you.heroId) : '';
+        if (nextHeroId !== currentHeroId) {
+          state.you.heroId = nextHeroId || null;
+          state.you.heroName = nextHeroId ? (self.heroName || null) : null;
+          if (!nextHeroId) {
+            state.myHero = null;
+            state.myHeroLoaded = true;
+            state.myRequests = [];
+          }
+        }
+      }
+    }
     renderAll();
   }
 
@@ -574,6 +599,7 @@
       els.stageNote.classList.remove('is-show');
       els.stageNote.textContent = '';
     }
+    resetHeroState();
     state.view = 'table';
   }
 
@@ -1322,6 +1348,666 @@
     if (target && typeof target.focus === 'function') target.focus();
   }
 
+  /* ------------------------------- my hero -------------------------------- */
+
+  const REQUEST_FIELD_LABELS = { hp: '生命 HP', mp: '精神 MP', ip: '道具点 IP', fp: '物语点 FP' };
+  const REQUEST_STATUS_LABELS = { pending: '等待 GM 确认', approved: '已生效', rejected: '未同意', cancelled: '已取消' };
+  const REQUEST_PENDING_LIMIT = 3;
+
+  function resetHeroState() {
+    state.myHero = null;
+    state.myHeroLoaded = false;
+    state.myRequests = [];
+    state.myRequestsLoaded = false;
+    state.heroRequestSending = false;
+    state.heroRequestError = '';
+    if (els.myHeroPanel) els.myHeroPanel.hidden = true;
+    if (els.myHeroLoading) els.myHeroLoading.hidden = true;
+    if (els.myHeroBody) els.myHeroBody.hidden = true;
+    if (els.myHeroState) { els.myHeroState.hidden = true; els.myHeroState.textContent = ''; }
+    if (els.myRequestList) clear(els.myRequestList);
+    if (els.myRequestError) { els.myRequestError.hidden = true; clear(els.myRequestError); }
+    if (els.myRequestPreview) els.myRequestPreview.textContent = '';
+    if (els.myRequestDelta) els.myRequestDelta.value = '';
+    if (els.myRequestNote) els.myRequestNote.value = '';
+    if (els.myRequestField) els.myRequestField.value = 'hp';
+    if (els.myRequestCount) { els.myRequestCount.hidden = true; els.myRequestCount.textContent = ''; }
+    if (els.myHeroDetails) els.myHeroDetails.open = false;
+  }
+
+  function signedNum(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return (n > 0 ? '+' : '') + str(n);
+  }
+
+  function safeDerive(sheet) {
+    try { return FU.deriveHero(sheet); } catch (err) { return {}; }
+  }
+
+  function setHeroRequestError(message) {
+    state.heroRequestError = message || '';
+    if (!els.myRequestError) return;
+    clear(els.myRequestError);
+    els.myRequestError.hidden = !state.heroRequestError;
+    if (state.heroRequestError) els.myRequestError.textContent = state.heroRequestError;
+  }
+
+  function myHeroSheet() {
+    const mine = state.you && state.you.heroId ? String(state.you.heroId) : '';
+    if (!mine || !state.myHero || !state.myHero.sheet) return null;
+    if (String(state.myHero.heroId || '') !== mine) return null;
+    return state.myHero.sheet;
+  }
+
+  function myHeroSnapshot() {
+    const heroId = state.you && state.you.heroId ? String(state.you.heroId) : '';
+    if (!heroId) return null;
+    return heroList().find(function (hero) { return hero && String(hero.id) === heroId; }) || null;
+  }
+
+  function myHeroCombatUnit() {
+    const heroId = state.you && state.you.heroId ? String(state.you.heroId) : '';
+    const combat = state.snapshot && state.snapshot.combat;
+    if (!heroId || !combat || !Array.isArray(combat.units)) return null;
+    return combat.units.find(function (unit) {
+      return unit && unit.kind !== 'foe' && unit.side !== 'foe' && unit.refId != null && String(unit.refId) === heroId;
+    }) || null;
+  }
+
+  function myHeroLiveValue(field, sheet) {
+    const unit = myHeroCombatUnit();
+    const snap = myHeroSnapshot();
+    const derived = safeDerive(sheet);
+    const maxKey = field === 'hp' ? 'maxHp' : field === 'mp' ? 'maxMp' : field === 'ip' ? 'maxIp' : null;
+    let cur = 0;
+    if (unit && unit[field] != null) cur = Number(unit[field]) || 0;
+    else if (snap && snap.state && snap.state[field] != null) cur = Number(snap.state[field]) || 0;
+    else if (sheet && sheet.state && sheet.state[field] != null) cur = Number(sheet.state[field]) || 0;
+    let max = field === 'fp' ? 99 : (maxKey && derived[maxKey] != null ? Number(derived[maxKey]) : 0);
+    if (field === 'hp' && unit && unit.maxHp != null) max = Number(unit.maxHp) || max;
+    if (field === 'mp' && unit && unit.maxMp != null) max = Number(unit.maxMp) || max;
+    if (field === 'ip' && unit && unit.maxIp != null) max = Number(unit.maxIp) || max;
+    if (!Number.isFinite(max) || max < 0) max = 0;
+    if (!Number.isFinite(cur)) cur = 0;
+    return { cur: cur, max: max, unit: unit };
+  }
+
+  function requestFieldLabel(field) {
+    return REQUEST_FIELD_LABELS[field] || str(field);
+  }
+
+  function requestStatusLabel(status) {
+    return REQUEST_STATUS_LABELS[status] || str(status);
+  }
+
+  function handleHero(data) {
+    applyHeroData(data, false);
+  }
+
+  function applyHeroData(data, quiet) {
+    const sheet = data && data.sheet && typeof data.sheet === 'object' ? data.sheet : null;
+    const heroId = data && data.heroId != null ? String(data.heroId) : '';
+    const heroName = data && data.heroName != null ? String(data.heroName) : (sheet && sheet.name ? String(sheet.name) : '');
+    state.myHero = sheet && heroId ? { heroId: heroId, heroName: heroName, sheet: sheet } : null;
+    state.myHeroLoaded = true;
+    let claimChanged = false;
+    if (state.you) {
+      const current = state.you.heroId ? String(state.you.heroId) : '';
+      if (current !== heroId) {
+        state.you.heroId = heroId || null;
+        state.you.heroName = heroId ? (heroName || null) : null;
+        claimChanged = true;
+      } else if (heroId && heroName && state.you.heroName !== heroName) {
+        state.you.heroName = heroName;
+        claimChanged = true;
+      }
+      const self = state.players.find(function (p) {
+        return p && state.you && String(p.id) === String(state.you.id);
+      });
+      if (self) {
+        self.heroId = state.you.heroId;
+        self.heroName = state.you.heroName;
+      }
+    }
+    if (quiet) return;
+    if (claimChanged && state.joined) renderAll();
+    else renderMyHero();
+  }
+
+  function applyRequestHistory(list, quiet) {
+    state.myRequests = asArray(list).filter(function (item) { return item && typeof item === 'object'; }).slice(0, 40);
+    state.myRequestsLoaded = true;
+    if (quiet) return;
+    renderMyHeroRequests();
+    updateMyHeroRequestUI();
+  }
+
+  function upsertMyRequest(req) {
+    if (!req || typeof req !== 'object' || req.id == null) return;
+    if (state.you && req.playerId != null && String(req.playerId) !== String(state.you.id)) return;
+    state.myRequests = state.myRequests.filter(function (item) { return String(item.id) !== String(req.id); });
+    state.myRequests.unshift(req);
+    if (state.myRequests.length > 40) state.myRequests.length = 40;
+    state.myRequestsLoaded = true;
+    renderMyHeroRequests();
+    updateMyHeroRequestUI();
+  }
+
+  function handleRequests(data) {
+    if (!data) return;
+    if (data.history && Array.isArray(data.requests)) applyRequestHistory(data.requests, false);
+    else if (data.request) upsertMyRequest(data.request);
+  }
+
+  function handleRequest(data) {
+    if (data && data.request) upsertMyRequest(data.request);
+  }
+
+  function renderMyHero() {
+    if (!els.myHeroPanel) return;
+    const heroId = state.you && state.you.heroId ? String(state.you.heroId) : '';
+    if (!state.joined || !heroId) {
+      els.myHeroPanel.hidden = true;
+      if (els.myHeroBody) els.myHeroBody.hidden = true;
+      if (els.myHeroLoading) els.myHeroLoading.hidden = true;
+      return;
+    }
+    els.myHeroPanel.hidden = false;
+    const sheet = myHeroSheet();
+    if (!sheet) {
+      if (els.myHeroBody) els.myHeroBody.hidden = true;
+      if (els.myHeroLoading) {
+        els.myHeroLoading.hidden = false;
+        const label = els.myHeroLoading.querySelector('span:last-child');
+        if (label) label.textContent = state.myHeroLoaded
+          ? '还没有收到这位英雄的角色卡；GM 更新牌桌后会自动出现。'
+          : '正在从 GM 那里领取你的角色卡……';
+      }
+      if (els.myHeroNote) els.myHeroNote.textContent = state.myHeroLoaded
+        ? '角色卡尚未同步，请等 GM 把英雄推到牌桌上。'
+        : '认领英雄后，这里会出现只有你能看到的完整角色卡。';
+      if (els.myHeroState) {
+        els.myHeroState.hidden = false;
+        els.myHeroState.textContent = state.myHeroLoaded ? '尚未同步' : '领取中';
+      }
+      return;
+    }
+    if (els.myHeroLoading) els.myHeroLoading.hidden = true;
+    if (els.myHeroBody) els.myHeroBody.hidden = false;
+    if (els.myHeroNote) els.myHeroNote.textContent = '只有你能看到这份完整角色卡；GM 的私密笔记不会同步到这里。';
+    const unit = myHeroCombatUnit();
+    if (els.myHeroState) {
+      els.myHeroState.hidden = false;
+      els.myHeroState.textContent = unit ? (unit.alive === false ? '冲突中 · 已倒下' : '冲突中') : '角色卡已同步';
+    }
+    renderMyHeroHead(sheet);
+    renderMyHeroVitals(sheet);
+    renderMyHeroSheet(sheet);
+    renderMyHeroRequests();
+    updateMyHeroRequestUI();
+  }
+
+  function renderMyHeroHead(sheet) {
+    const host = els.myHeroHead;
+    if (!host) return;
+    clear(host);
+    const derived = safeDerive(sheet);
+    const row = h('div', 'tt-my-head');
+    const sigil = h('span', 'tt-sigil');
+    sigil.setAttribute('aria-hidden', 'true');
+    sigil.textContent = firstChar(sheet.name);
+    const title = h('div', 'tt-my-title');
+    const nameRow = h('div', 'tt-my-name');
+    nameRow.appendChild(h('span', 'tt-my-name-text', str(sheet.name) || '无名英雄'));
+    title.appendChild(nameRow);
+    const metaBits = [str(sheet.identity), str(sheet.origin), sheet.theme ? '主题「' + str(sheet.theme) + '」' : ''].filter(Boolean);
+    if (metaBits.length) title.appendChild(h('p', 'tt-my-identity', metaBits.join(' · ')));
+    const chips = h('div', 'tt-my-chips');
+    chips.appendChild(h('span', 'tt-chip tt-chip-gold', '等级 ' + (derived.level != null ? str(derived.level) : '—')));
+    for (const cls of asArray(derived.classes)) {
+      if (!cls || !cls.name) continue;
+      chips.appendChild(h('span', 'tt-chip tt-chip-forest', str(cls.name) + (cls.level != null ? ' Lv.' + str(cls.level) : '')));
+    }
+    title.appendChild(chips);
+    add(row, sigil, title);
+    host.appendChild(row);
+  }
+
+  function renderMyHeroVitals(sheet) {
+    const host = els.myHeroVitals;
+    if (!host) return;
+    clear(host);
+    const derived = safeDerive(sheet);
+    const defs = [
+      { key: 'hp', label: '生命 HP', foot: '危机 ' + (derived.crisis != null ? str(derived.crisis) : '—') },
+      { key: 'mp', label: '精神 MP', foot: '施法资源' },
+      { key: 'ip', label: '道具点 IP', foot: '道具与装备' },
+      { key: 'fp', label: '物语点 FP', foot: '上限 99' }
+    ];
+    for (const def of defs) {
+      const live = myHeroLiveValue(def.key, sheet);
+      const tile = h('div', 'tt-my-vital tt-my-vital-' + def.key);
+      const pct = live.max > 0 ? Math.max(0, Math.min(100, (live.cur / live.max) * 100)) : 0;
+      if (def.key === 'hp' && derived.crisis != null && live.cur > 0 && live.cur <= Number(derived.crisis)) tile.classList.add('is-low');
+      if (def.key === 'hp' && live.cur <= 0) tile.classList.add('is-low');
+      const top = h('div', 'tt-my-vital-top');
+      top.appendChild(h('span', 'tt-my-vital-label', def.label));
+      const num = h('span', 'tt-my-vital-num');
+      num.appendChild(h('b', null, str(live.cur)));
+      num.appendChild(h('span', null, '/ ' + str(live.max)));
+      top.appendChild(num);
+      tile.appendChild(top);
+      const bar = h('div', 'tt-my-vital-bar');
+      const fill = h('span', 'tt-my-vital-fill');
+      fill.style.width = pct.toFixed(1) + '%';
+      bar.appendChild(fill);
+      tile.appendChild(bar);
+      tile.appendChild(h('span', 'tt-my-vital-foot', def.foot));
+      host.appendChild(tile);
+    }
+    if (els.myHeroVitalsNote) {
+      const unit = myHeroCombatUnit();
+      els.myHeroVitalsNote.textContent = unit
+        ? '当前处于冲突中：这里的数值来自冲突单位。资源申请仍由 GM 批准，批准后会同步到冲突与角色卡。'
+        : '当前数值来自牌桌快照；资源申请由 GM 批准后才会生效。';
+    }
+  }
+
+  function addSheetSection(host, title) {
+    const sec = h('section', 'tt-sheet-section');
+    sec.appendChild(h('h4', null, title));
+    host.appendChild(sec);
+    return sec;
+  }
+
+  function addSheetFold(host, summaryNodes, bodyNodes) {
+    const fold = h('details', 'tt-sheet-fold');
+    const summary = h('summary');
+    for (const node of asArray(summaryNodes)) {
+      if (node == null) continue;
+      summary.appendChild(typeof node === 'string' ? document.createTextNode(node) : node);
+    }
+    fold.appendChild(summary);
+    const body = h('div', 'tt-sheet-fold-body');
+    for (const node of asArray(bodyNodes)) {
+      if (node == null) continue;
+      body.appendChild(typeof node === 'string' ? document.createTextNode(node) : node);
+    }
+    fold.appendChild(body);
+    host.appendChild(fold);
+    return fold;
+  }
+
+  function renderMyHeroSheet(sheet) {
+    const host = els.myHeroSheet;
+    if (!host) return;
+    clear(host);
+    const derived = safeDerive(sheet);
+
+    const attrSec = addSheetSection(host, '属性与数值');
+    const attrGrid = h('div', 'tt-attr-grid');
+    for (const attr of ATTRS) {
+      const die = dieOf(sheet.attrs && sheet.attrs[attr.key]);
+      const tile = h('div', 'tt-attr');
+      add(tile, h('span', 'tt-attr-name', attr.name), h('span', 'tt-attr-die', die ? 'd' + die : '—'), h('span', 'tt-attr-key', attr.en));
+      attrGrid.appendChild(tile);
+    }
+    attrSec.appendChild(attrGrid);
+    const quick = h('div', 'tt-my-quick');
+    const quickItems = [
+      ['物防', derived.pdef != null ? str(derived.pdef) : '—'],
+      ['魔防', derived.mdef != null ? str(derived.mdef) : '—'],
+      ['先攻', signedNum(derived.init)],
+      ['危机', derived.crisis != null ? str(derived.crisis) : '—'],
+      ['钱包', derived.wallet != null ? str(derived.wallet) + ' z' : '—']
+    ];
+    for (const item of quickItems) {
+      const chip = h('span', 'tt-chip tt-chip-muted');
+      chip.appendChild(document.createTextNode(item[0] + ' '));
+      chip.appendChild(h('b', null, item[1]));
+      quick.appendChild(chip);
+    }
+    attrSec.appendChild(quick);
+    if (derived.training && derived.training.length) {
+      attrSec.appendChild(h('p', 'tt-sheet-note', '受训：' + derived.training.join('、')));
+    } else {
+      attrSec.appendChild(h('p', 'tt-sheet-note', '尚无装备训练。'));
+    }
+
+    const combatSec = addSheetSection(host, '战斗档案');
+    let profiles = [];
+    try { profiles = FU.heroAttackProfiles(sheet); } catch (err) { profiles = []; }
+    for (const profile of asArray(profiles)) {
+      const row = h('div', 'tt-sheet-row');
+      const main = h('div', 'tt-sheet-row-main');
+      const title = h('div', 'tt-sheet-row-title');
+      title.appendChild(h('span', null, str(profile.name) || '攻击'));
+      const kindMeta = {
+        weapon: ['武器', 'blue'], spell: ['法术', 'gold'], unarmed: ['徒手', 'muted'],
+        basic: ['基础攻击', 'wine'], special: ['特殊动作', 'wine']
+      }[profile.kind] || ['攻击', 'muted'];
+      title.appendChild(h('span', 'tt-sheet-tag is-' + kindMeta[1], kindMeta[0]));
+      main.appendChild(title);
+      const bits = [asArray(profile.attrKeys).join(' + ') || '—', '命中 ' + signedNum(profile.hitBonus)];
+      if (profile.resource === 'mp') bits.push('削减 MP ' + signedNum(profile.hrBonus));
+      else if (profile.noDamage) bits.push('无直接伤害');
+      else {
+        bits.push('伤害 ' + signedNum(profile.hrBonus) + ' · ' + (str(profile.damageType) || '物理'));
+        bits.push(profile.defenseType === 'mdef' ? '对抗魔防' : '对抗物防');
+      }
+      main.appendChild(h('div', 'tt-sheet-row-sub', bits.join(' · ')));
+      row.appendChild(main);
+      const badgeText = profile.noDamage ? '特殊' : (profile.resource === 'mp' ? 'MP' : (str(profile.damageType) || '伤害'));
+      row.appendChild(h('span', 'tt-sheet-tag is-' + (profile.noDamage ? 'muted' : (profile.resource === 'mp' ? 'blue' : 'gold')), badgeText));
+      combatSec.appendChild(row);
+    }
+    combatSec.appendChild(h('p', 'tt-sheet-subhead', '已习得法术'));
+    const spells = asArray(sheet.spells).map(function (name) {
+      try { return FU.spellByName && FU.spellByName.get(name); } catch (err) { return null; }
+    }).filter(Boolean);
+    if (spells.length) {
+      for (const spell of spells) {
+        const summaryNodes = [
+          h('span', 'tt-sheet-fold-name', str(spell.name) || '法术'),
+          h('span', 'tt-sheet-tag is-gold', str(spell.school) || '法术'),
+          h('span', 'tt-sheet-tag is-blue', 'MP ' + str(spell.mpText != null ? spell.mpText : spell.mp)),
+          spell.attack ? h('span', 'tt-sheet-tag is-wine', '攻击') : null
+        ];
+        const bodyNodes = [
+          h('p', 'tt-sheet-fold-meta', '目标：' + str(spell.target || '—') + ' · 持续：' + str(spell.duration || '—')),
+          h('p', 'tt-sheet-desc', str(spell.description || ''))
+        ];
+        addSheetFold(combatSec, summaryNodes, bodyNodes);
+      }
+    } else {
+      combatSec.appendChild(h('p', 'tt-sheet-empty', '还没有习得法术。'));
+    }
+
+    const gearSec = addSheetSection(host, '装备');
+    let gearCount = 0;
+    function addGearRow(tagText, tagClass, itemName, metaText) {
+      gearCount += 1;
+      const row = h('div', 'tt-sheet-row');
+      const main = h('div', 'tt-sheet-row-main');
+      const title = h('div', 'tt-sheet-row-title');
+      title.appendChild(h('span', null, str(itemName) || '未装备'));
+      title.appendChild(h('span', 'tt-sheet-tag is-' + tagClass, tagText));
+      main.appendChild(title);
+      if (metaText) main.appendChild(h('div', 'tt-sheet-row-sub', metaText));
+      row.appendChild(main);
+      gearSec.appendChild(row);
+    }
+    for (const weapon of asArray(derived.weapons)) {
+      if (!weapon || !weapon.name) continue;
+      const meta = [weapon.cost != null ? weapon.cost + ' z' : '', weapon.hands === 2 ? '双手' : '', str(weapon.range || '')].filter(Boolean).join(' · ');
+      addGearRow('武器', 'blue', weapon.name, meta);
+    }
+    if (derived.armorName) addGearRow('防具', 'gold', derived.armorName, derived.armor && derived.armor.cost != null ? derived.armor.cost + ' z' : '');
+    if (derived.shieldName) addGearRow('盾牌', 'wine', derived.shieldName, derived.shield && derived.shield.cost != null ? derived.shield.cost + ' z' : '');
+    if (derived.accessoryName) addGearRow('饰品', 'forest', derived.accessoryName, derived.accessory && derived.accessory.cost != null ? derived.accessory.cost + ' z' : '');
+    for (const item of asArray(derived.customItems)) {
+      if (item && item.name) addGearRow('自制', 'gold', item.name, '');
+    }
+    if (!gearCount) gearSec.appendChild(h('p', 'tt-sheet-empty', '还没有记录装备。'));
+
+    const bondSec = addSheetSection(host, '羁绊');
+    const bonds = asArray(sheet.bonds).filter(function (bond) { return bond && bond.name; });
+    if (bonds.length) {
+      for (const bond of bonds) {
+        const row = h('div', 'tt-sheet-row tt-sheet-bond');
+        const main = h('div', 'tt-sheet-row-main');
+        main.appendChild(h('div', 'tt-sheet-row-title', str(bond.name)));
+        const emos = asArray(bond.emotions).filter(Boolean);
+        const emoRow = h('div', 'tt-my-quick');
+        if (emos.length) {
+          for (const emotion of emos) emoRow.appendChild(h('span', 'tt-chip tt-chip-wine', str(emotion)));
+        } else {
+          emoRow.appendChild(h('span', 'tt-sheet-empty', '尚未选择情感'));
+        }
+        main.appendChild(emoRow);
+        row.appendChild(main);
+        bondSec.appendChild(row);
+      }
+    } else {
+      bondSec.appendChild(h('p', 'tt-sheet-empty', '还没有羁绊。'));
+    }
+
+    const abilitySec = addSheetSection(host, '英雄技能与奇能');
+    function addNamedFold(list, lookup, emptyText) {
+      if (!list.length) {
+        abilitySec.appendChild(h('p', 'tt-sheet-empty', emptyText));
+        return;
+      }
+      for (const entry of list) {
+        const name = typeof entry === 'string' ? entry : (entry && entry.name ? String(entry.name) : '');
+        if (!name) continue;
+        let item = null;
+        try { item = lookup && lookup.get ? lookup.get(name) : null; } catch (err) { item = null; }
+        const summaryNodes = [h('span', 'tt-sheet-fold-name', item && item.name ? str(item.name) : name)];
+        if (item && item.source) summaryNodes.push(h('span', 'tt-sheet-tag is-gold', str(item.source)));
+        const bodyNodes = [];
+        if (item && item.prerequisite) bodyNodes.push(h('p', 'tt-sheet-fold-meta', '前提：' + str(item.prerequisite)));
+        bodyNodes.push(h('p', 'tt-sheet-desc', item && item.content ? str(item.content) : '资料库里没有找到这项内容的详细说明。'));
+        addSheetFold(abilitySec, summaryNodes, bodyNodes);
+      }
+    }
+    abilitySec.appendChild(h('p', 'tt-sheet-subhead', '英雄技能'));
+    addNamedFold(asArray(sheet.heroicSkills), FU.heroSkillByName, '还没有英雄技能。');
+    abilitySec.appendChild(h('p', 'tt-sheet-subhead', '奇能'));
+    addNamedFold(asArray(sheet.quirks), FU.quirkByName, '还没有奇能。');
+
+    const arcana = asArray(sheet.arcana).filter(function (item) { return item && item.name; });
+    if (arcana.length) {
+      const arcSec = addSheetSection(host, '阿尔卡纳');
+      for (const item of arcana) {
+        const summaryNodes = [h('span', 'tt-sheet-fold-name', str(item.name))];
+        if (item.active) summaryNodes.push(h('span', 'tt-sheet-tag is-gold', '显化中'));
+        const bodyNodes = [];
+        if (item.domains) bodyNodes.push(h('p', 'tt-sheet-fold-meta', '领域：' + str(item.domains)));
+        if (item.merge) bodyNodes.push(h('p', 'tt-sheet-desc', str(item.merge)));
+        if (item.dismiss) bodyNodes.push(h('p', 'tt-sheet-desc', str(item.dismiss)));
+        addSheetFold(arcSec, summaryNodes, bodyNodes);
+      }
+    }
+
+    const inventions = asArray(sheet.inventions).filter(function (item) { return item && item.name; });
+    if (inventions.length) {
+      const invSec = addSheetSection(host, '造物');
+      for (const item of inventions) {
+        const summaryNodes = [h('span', 'tt-sheet-fold-name', str(item.name))];
+        if (item.required) summaryNodes.push(h('span', 'tt-sheet-tag is-muted', '进度 ' + (Number(item.progress) || 0) + '/' + item.required));
+        const bodyNodes = [];
+        if (item.effect) bodyNodes.push(h('p', 'tt-sheet-desc', str(item.effect)));
+        if (item.flaw) bodyNodes.push(h('p', 'tt-sheet-desc', '缺陷：' + str(item.flaw)));
+        addSheetFold(invSec, summaryNodes, bodyNodes);
+      }
+    }
+
+    const resources = sheet.resources && typeof sheet.resources === 'object' ? sheet.resources : {};
+    const resourceRows = [];
+    const resourceDefs = FU.RESOURCE_LISTS && typeof FU.RESOURCE_LISTS === 'object' ? FU.RESOURCE_LISTS : {};
+    for (const key of Object.keys(resourceDefs)) {
+      const list = asArray(resources[key]).filter(Boolean);
+      if (list.length) resourceRows.push([resourceDefs[key].label || key, list.join('、')]);
+    }
+    if (Number(resources.necroPoints)) resourceRows.push(['悼亡点', str(resources.necroPoints)]);
+    if (Number(resources.tradePoints)) resourceRows.push(['贸易点', str(resources.tradePoints)]);
+    if (Number(resources.brainClock)) resourceRows.push(['脑波命刻', str(resources.brainClock) + ' / 4 格']);
+    if (resourceRows.length) {
+      const resSec = addSheetSection(host, '职业资源');
+      for (const row of resourceRows) {
+        const box = h('div', 'tt-sheet-row');
+        const main = h('div', 'tt-sheet-row-main');
+        main.appendChild(h('div', 'tt-sheet-row-title', row[0]));
+        main.appendChild(h('div', 'tt-sheet-row-sub', row[1]));
+        box.appendChild(main);
+        resSec.appendChild(box);
+      }
+    }
+  }
+
+  function renderMyHeroRequests() {
+    const host = els.myRequestList;
+    if (!host) return;
+    clear(host);
+    const pending = state.myRequests.filter(function (item) { return item && item.status === 'pending'; });
+    if (els.myRequestCount) {
+      els.myRequestCount.hidden = !pending.length;
+      els.myRequestCount.textContent = pending.length ? '待 GM 确认 ' + pending.length + ' 条' : '';
+    }
+    if (!state.myRequestsLoaded) return;
+    if (!state.myRequests.length) {
+      host.appendChild(h('p', 'tt-request-empty', '还没有提交过资源申请。'));
+      return;
+    }
+    const sorted = state.myRequests.slice().sort(function (a, b) {
+      const ap = a.status === 'pending' ? 0 : 1;
+      const bp = b.status === 'pending' ? 0 : 1;
+      if (ap !== bp) return ap - bp;
+      if (ap === 0) return (Number(a.at) || 0) - (Number(b.at) || 0);
+      return (Number(b.resolvedAt || b.at) || 0) - (Number(a.resolvedAt || a.at) || 0);
+    }).slice(0, 10);
+    for (const req of sorted) {
+      const status = str(req.status) || 'pending';
+      const row = h('div', 'tt-request-item' + (status === 'pending' ? ' is-pending' : ''));
+      const head = h('div', 'tt-request-item-head');
+      const main = h('div', 'tt-request-item-main');
+      const title = h('div', 'tt-request-item-title');
+      if (req.heroName) title.appendChild(h('span', 'tt-request-hero', '「' + str(req.heroName) + '」'));
+      title.appendChild(h('span', null, requestFieldLabel(req.field) + ' ' + signedNum(req.delta)));
+      main.appendChild(title);
+      main.appendChild(h('div', 'tt-request-between', '提交时 ' + str(req.before) + ' → ' + str(req.after)));
+      head.appendChild(main);
+      head.appendChild(h('span', 'tt-request-status is-' + status, requestStatusLabel(status)));
+      row.appendChild(head);
+      const metaBits = [];
+      const when = toTime(req.at);
+      if (when) metaBits.push('提交于 ' + fmtTime(when));
+      if (req.note) metaBits.push('说明：' + str(req.note));
+      if (req.resolveNote) metaBits.push(str(req.resolveNote));
+      if (metaBits.length) row.appendChild(h('p', 'tt-request-meta', metaBits.join(' · ')));
+      if (status === 'pending') {
+        const btn = h('button', 'tt-request-withdraw', '撤回');
+        btn.type = 'button';
+        btn.setAttribute('data-withdraw-request', String(req.id));
+        row.appendChild(btn);
+      }
+      host.appendChild(row);
+    }
+  }
+
+  function updateMyHeroRequestUI() {
+    if (!els.myRequestForm) return;
+    const sheet = myHeroSheet();
+    const ready = !!sheet;
+    const pending = state.myRequests.filter(function (item) { return item && item.status === 'pending'; }).length;
+    const field = els.myRequestField ? els.myRequestField.value : 'hp';
+    const deltaText = els.myRequestDelta ? str(els.myRequestDelta.value).trim() : '';
+    const delta = /^[+-]?\d+$/.test(deltaText) ? Number(deltaText) : null;
+    const hasDelta = delta != null && delta !== 0 && Math.abs(delta) <= 99;
+    let canSubmit = ready && hasDelta && pending < REQUEST_PENDING_LIMIT && !state.heroRequestSending;
+    let previewText = '';
+    if (ready) {
+      if (!hasDelta) {
+        previewText = deltaText && deltaText !== '0'
+          ? '变化量必须是 -99 到 99 之间的非零整数。'
+          : '填写变化量：负数表示消耗，正数表示恢复（例如 -3 或 5）。';
+      } else {
+        const live = myHeroLiveValue(field, sheet);
+        const max = field === 'fp' ? 99 : live.max;
+        const rawAfter = live.cur + delta;
+        const after = Math.max(0, Math.min(max, rawAfter));
+        const clamped = after !== rawAfter;
+        previewText = '将申请：' + requestFieldLabel(field) + ' ' + live.cur + ' → ' + after + '（' + signedNum(delta) + '）';
+        if (clamped) previewText += ' · 已达边界';
+        if (after === live.cur) {
+          previewText += '，数值不会改变。';
+          canSubmit = false;
+        }
+      }
+      if (pending >= REQUEST_PENDING_LIMIT) {
+        previewText = '待处理的申请已达 ' + REQUEST_PENDING_LIMIT + ' 条，请等 GM 处理后再提交。';
+        canSubmit = false;
+      }
+    }
+    if (els.myRequestPreview) els.myRequestPreview.textContent = previewText;
+    if (els.myRequestSubmit) {
+      els.myRequestSubmit.disabled = !canSubmit;
+      els.myRequestSubmit.textContent = state.heroRequestSending ? '提交中…' : '提交申请';
+    }
+    if (els.myRequestField) els.myRequestField.disabled = !ready || state.heroRequestSending;
+    if (els.myRequestDelta) els.myRequestDelta.disabled = !ready || state.heroRequestSending;
+    if (els.myRequestNote) els.myRequestNote.disabled = !ready || state.heroRequestSending;
+  }
+
+  async function submitMyRequest(ev) {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (state.heroRequestSending || !state.joined || !state.token) return;
+    const sheet = myHeroSheet();
+    if (!sheet) return;
+    const field = els.myRequestField ? els.myRequestField.value : 'hp';
+    const deltaText = els.myRequestDelta ? str(els.myRequestDelta.value).trim() : '';
+    const delta = /^[+-]?\d+$/.test(deltaText) ? Number(deltaText) : null;
+    if (delta == null || delta === 0 || Math.abs(delta) > 99) {
+      setHeroRequestError('变化量必须是 -99 到 99 之间的非零整数。');
+      updateMyHeroRequestUI();
+      return;
+    }
+    const pending = state.myRequests.filter(function (item) { return item && item.status === 'pending'; }).length;
+    if (pending >= REQUEST_PENDING_LIMIT) {
+      setHeroRequestError('待处理的申请已达 ' + REQUEST_PENDING_LIMIT + ' 条，请等 GM 处理后再提交。');
+      updateMyHeroRequestUI();
+      return;
+    }
+    const live = myHeroLiveValue(field, sheet);
+    const max = field === 'fp' ? 99 : live.max;
+    const after = Math.max(0, Math.min(max, live.cur + delta));
+    if (after === live.cur) {
+      setHeroRequestError('当前数值已在边界，这个变化量不会让数值发生改变。');
+      updateMyHeroRequestUI();
+      return;
+    }
+    const note = els.myRequestNote ? str(els.myRequestNote.value).trim() : '';
+    state.heroRequestSending = true;
+    setHeroRequestError('');
+    updateMyHeroRequestUI();
+    try {
+      const res = await fetchJSON('/api/request', {
+        method: 'POST',
+        body: { token: state.token, field: field, delta: delta, note: note }
+      });
+      if (!res.ok) {
+        throw new Error((res.data && res.data.error) || ('提交申请失败（HTTP ' + res.status + '）。'));
+      }
+      if (res.data && res.data.request) upsertMyRequest(res.data.request);
+      if (els.myRequestDelta) els.myRequestDelta.value = '';
+      if (els.myRequestNote) els.myRequestNote.value = '';
+    } catch (err) {
+      setHeroRequestError(err && err.message ? err.message : '提交申请失败，请稍后再试。');
+    } finally {
+      state.heroRequestSending = false;
+      updateMyHeroRequestUI();
+    }
+  }
+
+  async function withdrawMyRequest(id) {
+    if (!id || !state.token || !state.joined) return;
+    try {
+      const res = await fetchJSON('/api/request/cancel', {
+        method: 'POST',
+        body: { token: state.token, id: String(id) }
+      });
+      if (!res.ok) {
+        throw new Error((res.data && res.data.error) || ('撤回申请失败（HTTP ' + res.status + '）。'));
+      }
+      if (res.data && res.data.request) upsertMyRequest(res.data.request);
+      setHeroRequestError('');
+    } catch (err) {
+      setHeroRequestError(err && err.message ? err.message : '撤回申请失败，请稍后再试。');
+    }
+  }
+
   function handleRemoved() {
     if (!state.joined) return;
     state.removed = true;
@@ -1537,6 +2223,8 @@
     if (Array.isArray(res.data.players)) state.players = res.data.players.filter(Boolean);
     if (res.data.stage !== undefined) applyStageData(res.data.stage);
     ensureSelfInPlayers();
+    if (res.data.hero !== undefined) applyHeroData(res.data.hero, true);
+    if (res.data.requests !== undefined) applyRequestHistory(res.data.requests, true);
     syncLatestToFeed();
     renderAll();
   }
@@ -1592,6 +2280,8 @@
       state.you = null;
       state.joined = false;
     }
+    if (data.hero !== undefined) applyHeroData(data.hero, true);
+    if (data.requests !== undefined) applyRequestHistory(data.requests, true);
     syncLatestToFeed();
     renderAll();
     if (state.joined) {
@@ -1618,6 +2308,7 @@
     renderWaiting();
     renderCombat();
     renderParty();
+    renderMyHero();
     renderLore();
     updateRoller();
     renderLatest();
@@ -2561,6 +3252,23 @@
     els.tavernInput.addEventListener('input', function () {
       if (state.chatError) setChatError('');
     });
+    els.myRequestForm.addEventListener('submit', submitMyRequest);
+    els.myRequestField.addEventListener('change', function () {
+      setHeroRequestError('');
+      updateMyHeroRequestUI();
+    });
+    els.myRequestDelta.addEventListener('input', function () {
+      setHeroRequestError('');
+      updateMyHeroRequestUI();
+    });
+    els.myRequestNote.addEventListener('input', function () {
+      setHeroRequestError('');
+    });
+    els.myRequestList.addEventListener('click', function (ev) {
+      const btn = ev.target.closest ? ev.target.closest('[data-withdraw-request]') : null;
+      if (!btn) return;
+      withdrawMyRequest(btn.getAttribute('data-withdraw-request'));
+    });
     els.tavernModeIc.addEventListener('click', function () { setChatMode('ic'); });
     els.tavernModeOoc.addEventListener('click', function () { setChatMode('ooc'); });
     els.tavernGoRoll.addEventListener('click', function () {
@@ -2699,6 +3407,25 @@
       stageLightboxImg: $('stage-lightbox-img'),
       stageLightboxTitle: $('stage-lightbox-title'),
       stageLightboxText: $('stage-lightbox-text'),
+      myHeroPanel: $('my-hero-panel'),
+      myHeroNote: $('my-hero-note'),
+      myHeroState: $('my-hero-state'),
+      myHeroLoading: $('my-hero-loading'),
+      myHeroBody: $('my-hero-body'),
+      myHeroHead: $('my-hero-head'),
+      myHeroVitals: $('my-hero-vitals'),
+      myHeroVitalsNote: $('my-hero-vitals-note'),
+      myHeroDetails: $('my-hero-details'),
+      myHeroSheet: $('my-hero-sheet'),
+      myRequestCount: $('my-request-count'),
+      myRequestForm: $('my-request-form'),
+      myRequestField: $('my-request-field'),
+      myRequestDelta: $('my-request-delta'),
+      myRequestNote: $('my-request-note'),
+      myRequestSubmit: $('my-request-submit'),
+      myRequestPreview: $('my-request-preview'),
+      myRequestError: $('my-request-error'),
+      myRequestList: $('my-request-list'),
       gate: $('gate'),
       gateNotice: $('gate-notice'),
       gateError: $('gate-error'),

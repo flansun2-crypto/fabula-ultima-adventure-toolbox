@@ -6454,12 +6454,34 @@
 
   /* --------------------------------- boot --------------------------------- */
 
-  // 网团控制台（room-gm.js）只读取当前状态和调用 toast；不通过这里反向改状态。
+  // 网团控制台（room-gm.js）读取当前状态、推送玩家可见快照，并在 GM 确认资源申请时调用 applyHeroResource。
+  function roomHeroSheets() {
+    var sheets = {};
+    (state.heroes || []).forEach(function (hero) {
+      try {
+        var clean = FU.normalizeHero(FU.clone(hero));
+        clean.notes = '';
+        sheets[String(clean.id)] = clean;
+      } catch (err) { /* skip malformed hero */ }
+    });
+    return sheets;
+  }
+
+  function roomApplyHeroResource(heroId, field, delta) {
+    var result = FU.adjustHeroResource(state, heroId, field, delta);
+    if (result && result.changed) {
+      commit('已按申请调整 ' + result.heroName + ' 的 ' + result.field.toUpperCase() + '：' + result.before + ' → ' + result.after + '。', 'success');
+    }
+    return result;
+  }
+
   window.FUApp = {
     getState: function () { return state; },
     getFU: function () { return FU; },
     toast: toast,
-    navigate: gotoPage
+    navigate: gotoPage,
+    buildHeroSheets: roomHeroSheets,
+    applyHeroResource: roomApplyHeroResource
   };
 
   function bootApp() {

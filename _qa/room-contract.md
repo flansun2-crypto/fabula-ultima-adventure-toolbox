@@ -88,7 +88,7 @@
 `tone`: 大成功 `crit`、大失败 `fumble`、成功 `success`、失败 `fail`；`result` 末尾会带“大成功/大失败/成功/失败”。服务端是权威掷骰方。
 
 ### SSE `GET /api/events?code=CODE&token=PLAYER_TOKEN_OR_GM_TOKEN`
-`text/event-stream`；连接立即依次收到 `hello`、`state`、`presence`、`rolls`、`chat`、`stage` 事件；之后有变化时收到对应事件：
+`text/event-stream`；连接立即依次收到 `hello`、`state`、`presence`、`rolls`、`chat`、`stage`，随后是 `hero`（仅玩家，本人认领的私有角色卡）与 `requests`（历史：玩家为本人、GM 为全部）；之后有变化时收到对应事件：
 - `event: hello` → `data: {ok:true, room:{code,revision,updatedAt}, you:{...}}`（GM 连接时 `you:{gm:true}`）
 - `event: state` → `data: <完整共享快照或 null>`
 - `event: presence` → `data: {"players":[...],"gmOnline":true|false}`（玩家为服务端已知的全部玩家，online 表示有 SSE 连接）
@@ -96,11 +96,14 @@
 - `event: roll` → `data: roll`（新掷骰）
 - `event: chat` → `data: {history:true, messages:[...]}`（初始历史）或 `{message}`（新消息）；`chat-remove` → `{id}`；`chat-clear` → `{}`
 - `event: stage` → `data: stagePublic`（见下）；初始连接与舞台变化时发送
+- `event: hero` → `data: {heroId, heroName, sheet|null}`（仅发给认领该英雄的玩家本人；换认领、英雄移出快照或 GM 更新角色卡时重发）
+- `event: requests` → `data: {history:true, requests:[...]}`（初始历史；玩家只含本人的近 20 条，GM 为全部）；`event: request` → `{request}`（新增、撤回、批准、拒绝、系统取消时推送给当事人与 GM）
 - `event: removed` → `data: {}`（仅被 leave 的玩家连接上可能收到；随后服务端关闭连接）
 EventSource 自带断线重连；服务端会发 keepalive 注释。玩家页只需要处理这些事件；`GM` 专用事件不会出现。
 
 ### 供 GM 端使用的接口（玩家页不需要）
 - `POST /api/gm/state?token=GM_TOKEN` `{state: <共享快照>}` → `{ok:true, revision}`，服务端用该快照覆盖房间状态并广播 `state`。
+- `POST /api/gm/state` 现在还可带 `heroSheets`（`{heroId: sheet}`，只保留 `state.heroes` 里存在的英雄；`sheet.id` 不符则丢弃）。服务端保存清理后的私有角色卡，只按认领关系通过 `hero` 事件推送给玩家本人，不广播、不放进公共 `state`；`state` 中英雄消失或玩家更换认领时会取消相应的待处理申请。
 - `GET /api/gm/info?token=GM_TOKEN` → `{ok:true, code, revision, playersOnline, invites:{lan:[...], public:null|url}}`。
 
 ### 冒险酒馆（第十轮补充，2026-12-17）
@@ -146,6 +149,18 @@ EventSource 自带断线重连；服务端会发 keepalive 注释。玩家页只
 - `POST /api/gm/stage?token=GM_TOKEN`：`{activeNpc?, removeHeroPortrait?, removeNpcPortrait?, removeBackground?, removeCg?, clear?}`；`clear` 为 `'scene'`（清背景、CG 与当前 NPC）或 `'all'`（再清空两张立绘表）；至少改一项，否则 400；成功返回 `{ok:true, stage}` 并广播 `stage`。移除 NPC 立绘时若它正是 `activeNpc`，会同时把 `activeNpc` 置空。
 - `POST /api/gm/state` 更新共享快照后，会清理已不存在英雄的立绘；有变化时广播 `stage`。
 - 玩家端读取舞台的地址不带 token（只带房间码）；图片 URL 中的房间码与本房间一致即可访问，因此不要把房间码当成私密凭证。
+
+### 我的英雄与资源申请（第十三轮补充，2026-12-18）
+
+- 存储：`room.heroSheets`（`heroId` → 完整规范化英雄，由 GM 的 `/api/gm/state` 提供并校验英雄存在，服务端不做内容裁剪；`notes` 由 GM 端清空后提交）；`room.requests` 按时间倒序，最多 `REQUEST_MAX = 120` 条，关团清空。
+- 申请结构：`{id, at, playerId, playerName, heroId, heroName, field, delta, note, before, after, status, resolvedAt, resolvedBy, resolveNote}`；`field ∈ hp|mp|ip|fp`，`delta` 为非零整数（±1–99），`note ≤ 160` 字（控制字符会被压成空格）。`before` 取即时值：若英雄正在冲突中且存在对应单位，取冲突单位的值，否则取快照 `hero.state`；`after = before + delta`（仅向玩家展示，不自动夹取）。
+- `status`：`pending` → `approved` / `rejected` / `cancelled`；`resolvedBy` 为 `gm` / `player` / `system`；系统会在玩家离开、更换/取消认领、英雄被移出快照时取消待处理申请。
+- `GET /api/room?code=CODE&token=PLAYER_TOKEN` 额外返回：`hero: {heroId, heroName, sheet}|null`（仅本人认领的英雄；未认领为 `null`）与 `requests`（本人最近 20 条）。GM token 调用时 `hero` 为 `null`、`requests` 为全部申请；匿名调用时两者为空。
+- `GET /api/gm/info?token=GM_TOKEN` 额外返回 `requests`（全部、新的在前）。
+- `POST /api/request` `{token, field, delta, note?}`：必须已认领英雄且英雄仍在快照中（409）；字段 / 增量 / 长度不合法返回 400；每人待处理最多 3 条、全房待处理最多 30 条，超限 409。成功后广播 `request` 给本人与 GM，并返回 `{ok:true, request}`。
+- `POST /api/request/cancel` `{token, id}`：只能撤回本人且仍为 `pending` 的申请；不存在 404、已处理 409；成功后推送 `request`。
+- `POST /api/gm/request?token=GM_TOKEN` `{id, action:'approve'|'reject', note?}`：只处理 `pending` 申请（404 / 409）；批准前再次确认英雄仍在快照中且玩家仍认领该英雄（409）；`note` 最多 160 字，缺省为「GM 已确认。」/「GM 没有同意这次调整。」。**服务端只改申请状态，不改共享数值**；数值由 GM 本地规则引擎在批准后应用并走既有的 `/api/gm/state` 同步。
+- 待处理上限常量：`REQUEST_PENDING_PER_PLAYER = 3`、`REQUEST_PENDING_ROOM = 30`、`REQUEST_DELTA_MAX = 99`、`REQUEST_NOTE_MAX = 160`。
 
 ## 共享快照（`room.state`）结构
 

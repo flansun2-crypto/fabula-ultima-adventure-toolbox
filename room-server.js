@@ -30,6 +30,12 @@ const CHAT_MAX = 200;
 const CHAT_TEXT_MAX = 2000;
 const CHAT_NPC_NAME_MAX = 40;
 const CHAT_KINDS = ['ic', 'ooc', 'gm', 'npc', 'system'];
+const REQUEST_FIELDS = ['hp', 'mp', 'ip', 'fp'];
+const REQUEST_NOTE_MAX = 160;
+const REQUEST_DELTA_MAX = 99;
+const REQUEST_PENDING_PER_PLAYER = 3;
+const REQUEST_PENDING_ROOM = 30;
+const REQUEST_MAX = 120;
 const STAGE_KINDS = ['portrait', 'background', 'cg', 'npc'];
 const STAGE_IMAGE_MAX = 1.5 * 1024 * 1024;
 const STAGE_BODY_MAX = Math.ceil(STAGE_IMAGE_MAX) + 64 * 1024;
@@ -107,6 +113,8 @@ const room = {
   players: new Map(), // token -> player
   rolls: [],          // newest first
   chat: [],           // newest first, { id, time, kind, name, text, ... }
+  requests: [],       // newest first, { id, at, playerId, heroId, field, delta, status, ... }
+  heroSheets: Object.create(null), // heroId -> GM-supplied private sheet for its player
   assets: new Map(),  // asset id -> { id, mime, size, data, kind, heroId, npcName, title, caption, createdAt }
   stage: emptyStage(),
   gmStreams: new Set(),
@@ -188,6 +196,147 @@ function pushChatMessage(message) {
 
 function chatHistoryPayload() {
   return { history: true, messages: room.chat.slice(0, CHAT_MAX) };
+}
+
+function findPlayerById(id) {
+  for (const p of room.players.values()) {
+    if (p.id === id) return p;
+  }
+  return null;
+}
+
+function cleanRequestNote(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function requestPublic(r) {
+  return {
+    id: r.id, at: r.at,
+    playerId: r.playerId, playerName: r.playerName,
+    heroId: r.heroId, heroName: r.heroName,
+    field: r.field, delta: r.delta, note: r.note || '',
+    before: r.before, after: r.after,
+    status: r.status, resolvedAt: r.resolvedAt || 0,
+    resolvedBy: r.resolvedBy || '', resolveNote: r.resolveNote || ''
+  };
+}
+
+function ownRequestsFor(player) {
+  if (!player) return [];
+  return room.requests.filter(function (r) { return r.playerId === player.id; })
+    .slice(0, 20).map(requestPublic);
+}
+
+function requestsForGm() {
+  return room.requests.slice(0, REQUEST_MAX).map(requestPublic);
+}
+
+function heroPayloadFor(player) {
+  const heroId = player && player.heroId ? String(player.heroId) : null;
+  const sheet = heroId ? (room.heroSheets[heroId] || null) : null;
+  return {
+    heroId: heroId,
+    heroName: heroId ? (player.heroName || null) : null,
+    sheet: sheet
+  };
+}
+
+function sendToPlayer(player, event, data) {
+  if (!player) return;
+  (player.streams || new Set()).forEach(function (res) {
+    try { sseHead(res, event, data); } catch (err) { /* closed stream */ }
+  });
+}
+
+function pushRequestUpdate(req) {
+  const payload = { request: requestPublic(req) };
+  const player = findPlayerById(req.playerId);
+  if (player) sendToPlayer(player, 'request', payload);
+  room.gmStreams.forEach(function (res) {
+    try { sseHead(res, 'request', payload); } catch (err) { /* closed stream */ }
+  });
+}
+
+function pushHeroToPlayer(player, force) {
+  if (!player) return false;
+  const payload = heroPayloadFor(player);
+  const sig = JSON.stringify({ heroId: payload.heroId, heroName: payload.heroName, sheet: payload.sheet });
+  if (!force && player.heroSig === sig) return false;
+  player.heroSig = sig;
+  sendToPlayer(player, 'hero', payload);
+  return true;
+}
+
+function cleanHeroSheets(input, state) {
+  const out = Object.create(null);
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  Object.keys(input).forEach(function (key) {
+    const hero = findHeroInState(state, key);
+    if (!hero) return;
+    const sheet = input[key];
+    if (!sheet || typeof sheet !== 'object' || Array.isArray(sheet)) return;
+    if (sheet.id != null && String(sheet.id) !== String(hero.id)) return;
+    out[String(hero.id)] = sheet;
+  });
+  return out;
+}
+
+function cancelPendingForPlayer(player, note) {
+  if (!player) return;
+  room.requests.forEach(function (r) {
+    if (r.status === 'pending' && r.playerId === player.id) {
+      r.status = 'cancelled';
+      r.resolvedAt = now();
+      r.resolvedBy = 'system';
+      r.resolveNote = note || '玩家已离开或更换英雄。';
+      pushRequestUpdate(r);
+    }
+  });
+}
+
+function cancelStaleRequests() {
+  room.requests.slice().forEach(function (r) {
+    if (r.status !== 'pending') return;
+    const player = findPlayerById(r.playerId);
+    const hero = findHeroInState(room.state, r.heroId);
+    if (!player || !hero || String(player.heroId || '') !== String(r.heroId)) {
+      r.status = 'cancelled';
+      r.resolvedAt = now();
+      r.resolvedBy = 'system';
+      r.resolveNote = !player ? '玩家已离开桌边。' : (!hero ? '英雄已经不在牌桌上。' : '玩家更换了认领的英雄。');
+      pushRequestUpdate(r);
+    }
+  });
+}
+
+function trimRequests() {
+  while (room.requests.length > REQUEST_MAX) {
+    let idx = -1;
+    for (let i = room.requests.length - 1; i >= 0; i--) {
+      if (room.requests[i].status !== 'pending') { idx = i; break; }
+    }
+    if (idx < 0) break;
+    room.requests.splice(idx, 1);
+  }
+}
+
+function requestBeforeValue(player, field) {
+  if (!player || !player.heroId || !room.state) return 0;
+  const hero = findHeroInState(room.state, player.heroId);
+  const combat = room.state.combat && typeof room.state.combat === 'object' ? room.state.combat : null;
+  let value = null;
+  if (combat && Array.isArray(combat.units)) {
+    const unit = combat.units.find(function (u) {
+      return u && u.kind === 'hero' && String(u.refId) === String(player.heroId);
+    });
+    if (unit && unit[field] != null) value = unit[field];
+  }
+  if (value == null && hero && hero.state && hero.state[field] != null) value = hero.state[field];
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : 0;
 }
 
 function emptyStage() {
@@ -475,6 +624,12 @@ function handleEvents(req, res, u) {
   sseHead(res, 'rolls', room.rolls.slice(0, MAX_ROLLS));
   sseHead(res, 'chat', chatHistoryPayload());
   sseHead(res, 'stage', stagePublic());
+  if (isGM) {
+    sseHead(res, 'requests', { history: true, requests: requestsForGm() });
+  } else {
+    pushHeroToPlayer(player, true);
+    sseHead(res, 'requests', { history: true, requests: ownRequestsFor(player) });
+  }
 
   broadcastPresence();
 
@@ -492,11 +647,16 @@ async function handleApi(req, res, u) {
     if (method !== 'GET') throw new HttpError(405, '请求方法不支持。');
     checkRoomOrThrow(u.searchParams.get('code'));
     const token = String(u.searchParams.get('token') || '');
+    const isGM = !!token && token === room.gmToken;
     let you = null;
+    let player = null;
     if (token && token === room.gmToken) you = { gm: true };
     else if (token) {
       const p = room.players.get(token);
-      if (p) you = { id: p.id, name: p.name, heroId: p.heroId || null, heroName: p.heroName || null };
+      if (p) {
+        player = p;
+        you = { id: p.id, name: p.name, heroId: p.heroId || null, heroName: p.heroName || null };
+      }
     }
     sendJson(res, 200, {
       ok: true,
@@ -505,6 +665,8 @@ async function handleApi(req, res, u) {
       players: playersPublic(),
       rolls: room.rolls.slice(0, MAX_ROLLS),
       stage: stagePublic(),
+      hero: player ? heroPayloadFor(player) : null,
+      requests: player ? ownRequestsFor(player) : (isGM ? requestsForGm() : []),
       you: you
     });
     return;
@@ -537,6 +699,7 @@ async function handleApi(req, res, u) {
       heroId: heroId,
       heroName: heroName,
       streams: new Set(),
+      heroSig: '',
       joinedAt: now()
     };
     room.players.set(token, player);
@@ -551,10 +714,13 @@ async function handleApi(req, res, u) {
     const body = await readJson(req);
     const player = requirePlayer(body.token);
     const heroId = cleanHeroId(body.heroId);
+    const previousHeroId = player.heroId || null;
     if (heroId === null) {
       player.heroId = null;
       player.heroName = null;
+      if (previousHeroId !== null) cancelPendingForPlayer(player, '玩家不再扮演任何英雄。');
       broadcastPresence();
+      pushHeroToPlayer(player, true);
       sendJson(res, 200, { ok: true, player: playerPublic(player) });
       return;
     }
@@ -568,7 +734,9 @@ async function handleApi(req, res, u) {
     }
     player.heroId = heroId;
     player.heroName = h.name;
+    if (previousHeroId !== heroId) cancelPendingForPlayer(player, '玩家更换了认领的英雄。');
     broadcastPresence();
+    pushHeroToPlayer(player, true);
     sendJson(res, 200, { ok: true, player: playerPublic(player) });
     return;
   }
@@ -659,6 +827,78 @@ async function handleApi(req, res, u) {
     if (room.chat.length === before) throw new HttpError(404, '这条消息已经不在了。');
     broadcast('chat-remove', { id: id });
     sendJson(res, 200, { ok: true, id: id });
+    return;
+  }
+
+  if (pathname === '/api/request') {
+    if (method !== 'POST') throw new HttpError(405, '请求方法不支持。');
+    const body = await readJson(req);
+    const player = requirePlayer(body.token);
+    if (!player.heroId) throw new HttpError(409, '先认领一位英雄，才能申请调整资源。');
+    const hero = findHeroInState(room.state, player.heroId);
+    if (!hero) throw new HttpError(409, '你的英雄已经不在牌桌上了，请重新认领。');
+    const field = String(body.field || '').trim().toLowerCase();
+    if (REQUEST_FIELDS.indexOf(field) === -1) throw new HttpError(400, '只能申请调整 HP、MP、IP 或 FP。');
+    const delta = Number(body.delta);
+    if (!Number.isFinite(delta) || !Number.isInteger(delta)) throw new HttpError(400, '变化量必须是整数。');
+    if (delta === 0) throw new HttpError(400, '变化量不能是 0。');
+    if (Math.abs(delta) > REQUEST_DELTA_MAX) throw new HttpError(400, '一次最多调整 ' + REQUEST_DELTA_MAX + ' 点。');
+    const rawNote = body.note == null ? '' : String(body.note);
+    if (cleanRequestNote(rawNote).length > REQUEST_NOTE_MAX) {
+      throw new HttpError(400, '备注最多 ' + REQUEST_NOTE_MAX + ' 个字。');
+    }
+    const note = cleanRequestNote(rawNote);
+    const pendingOwn = room.requests.filter(function (r) {
+      return r.status === 'pending' && r.playerId === player.id;
+    }).length;
+    if (pendingOwn >= REQUEST_PENDING_PER_PLAYER) {
+      throw new HttpError(409, '你已经提交了 ' + REQUEST_PENDING_PER_PLAYER + ' 条申请，请先等 GM 处理或撤回一条。');
+    }
+    const pendingAll = room.requests.filter(function (r) { return r.status === 'pending'; }).length;
+    if (pendingAll >= REQUEST_PENDING_ROOM) {
+      throw new HttpError(409, 'GM 的待处理申请已经排满了，请稍后再试。');
+    }
+    const before = requestBeforeValue(player, field);
+    const reqItem = {
+      id: 'req-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+      at: now(),
+      playerId: player.id,
+      playerName: player.name,
+      heroId: String(player.heroId),
+      heroName: player.heroName || hero.name || '',
+      field: field,
+      delta: delta,
+      note: note,
+      before: before,
+      after: before + delta,
+      status: 'pending',
+      resolvedAt: 0,
+      resolvedBy: '',
+      resolveNote: ''
+    };
+    room.requests.unshift(reqItem);
+    trimRequests();
+    pushRequestUpdate(reqItem);
+    sendJson(res, 200, { ok: true, request: requestPublic(reqItem) });
+    return;
+  }
+
+  if (pathname === '/api/request/cancel') {
+    if (method !== 'POST') throw new HttpError(405, '请求方法不支持。');
+    const body = await readJson(req);
+    const player = requirePlayer(body.token);
+    const id = String(body.id || '');
+    const reqItem = room.requests.find(function (r) {
+      return r.id === id && r.playerId === player.id;
+    });
+    if (!reqItem) throw new HttpError(404, '没有找到这条申请。');
+    if (reqItem.status !== 'pending') throw new HttpError(409, '这条申请已经处理过了。');
+    reqItem.status = 'cancelled';
+    reqItem.resolvedAt = now();
+    reqItem.resolvedBy = 'player';
+    reqItem.resolveNote = '玩家撤回了申请。';
+    pushRequestUpdate(reqItem);
+    sendJson(res, 200, { ok: true, request: requestPublic(reqItem) });
     return;
   }
 
@@ -888,6 +1128,37 @@ async function handleApi(req, res, u) {
 
   /* ------------------------------ GM routes ------------------------------ */
 
+  if (pathname === '/api/gm/request') {
+    if (method !== 'POST') throw new HttpError(405, '请求方法不支持。');
+    requireGM(u.searchParams.get('token'));
+    const body = await readJson(req);
+    const id = String(body.id || '');
+    const action = String(body.action || '').trim().toLowerCase();
+    if (action !== 'approve' && action !== 'reject') {
+      throw new HttpError(400, '请选择批准或拒绝这条申请。');
+    }
+    const reqItem = room.requests.find(function (r) { return r.id === id; });
+    if (!reqItem) throw new HttpError(404, '没有找到这条申请。');
+    if (reqItem.status !== 'pending') throw new HttpError(409, '这条申请已经处理过了。');
+    if (action === 'approve') {
+      const hero = findHeroInState(room.state, reqItem.heroId);
+      const player = findPlayerById(reqItem.playerId);
+      if (!hero) throw new HttpError(409, '这位英雄已经不在牌桌上了，无法批准。');
+      if (!player || String(player.heroId || '') !== String(reqItem.heroId)) {
+        throw new HttpError(409, '这位玩家已经不再扮演这位英雄了，无法批准。');
+      }
+    }
+    reqItem.status = action === 'approve' ? 'approved' : 'rejected';
+    reqItem.resolvedAt = now();
+    reqItem.resolvedBy = 'gm';
+    reqItem.resolveNote = cleanRequestNote(
+      body.note || (action === 'approve' ? 'GM 已确认。' : 'GM 没有同意这次调整。')
+    ).slice(0, REQUEST_NOTE_MAX);
+    pushRequestUpdate(reqItem);
+    sendJson(res, 200, { ok: true, request: requestPublic(reqItem) });
+    return;
+  }
+
   if (pathname === '/api/gm/state') {
     if (method !== 'POST') throw new HttpError(405, '请求方法不支持。');
     requireGM(u.searchParams.get('token'));
@@ -899,10 +1170,26 @@ async function handleApi(req, res, u) {
     if (state !== null) {
       if (!Array.isArray(state.heroes)) throw new HttpError(400, '共享状态缺少英雄列表。');
     }
+    const rawSheets = body.heroSheets;
+    if (rawSheets !== undefined && rawSheets !== null &&
+        (typeof rawSheets !== 'object' || Array.isArray(rawSheets))) {
+      throw new HttpError(400, '英雄角色卡格式不正确。');
+    }
     room.state = state;
     room.revision += 1;
     room.updatedAt = now();
+    if (rawSheets && typeof rawSheets === 'object') {
+      room.heroSheets = cleanHeroSheets(rawSheets, state);
+    } else {
+      const keptSheets = Object.create(null);
+      Object.keys(room.heroSheets).forEach(function (heroId) {
+        if (findHeroInState(state, heroId)) keptSheets[heroId] = room.heroSheets[heroId];
+      });
+      room.heroSheets = keptSheets;
+    }
     refreshPlayerClaims();
+    cancelStaleRequests();
+    room.players.forEach(function (p) { pushHeroToPlayer(p, false); });
     let stageChanged = false;
     Object.keys(room.stage.portraits).forEach(function (heroId) {
       if (!findHeroInState(state, heroId)) {
@@ -935,7 +1222,8 @@ async function handleApi(req, res, u) {
       players: players,
       gmOnline: room.gmStreams.size > 0,
       invites: invites,
-      tunnel: tunnelPayload()
+      tunnel: tunnelPayload(),
+      requests: requestsForGm()
     });
     return;
   }
@@ -967,6 +1255,7 @@ function toInt(v, fallback) {
 
 function endPlayer(player, notify) {
   room.players.delete(player.token);
+  cancelPendingForPlayer(player, '玩家已经离开桌边。');
   const streams = Array.from(player.streams || []);
   streams.forEach(function (res) {
     try {

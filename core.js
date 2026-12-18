@@ -1518,6 +1518,66 @@
       return state;
     }
 
+    /* Adjust HP / MP / IP / FP outside the sheet editor (used by the online table's
+     * GM-approved resource requests). In a conflict the hero unit is authoritative,
+     * and HP changes go through the same KO / revive rules as the conflict page. */
+    function adjustHeroResource(state, heroId, field, delta) {
+      if (!state || !Array.isArray(state.heroes)) throw new Error('当前没有可调整的英雄。');
+      if (['hp', 'mp', 'ip', 'fp'].indexOf(field) < 0) throw new Error('只能调整 HP、MP、IP 或 FP。');
+      const amount = Number(delta);
+      if (!Number.isFinite(amount) || Math.round(amount) !== amount || amount === 0) {
+        throw new Error('变化量必须是非零整数。');
+      }
+      const hero = state.heroes.find(function (h) { return h && String(h.id) === String(heroId); });
+      if (!hero) throw new Error('找不到这个英雄。');
+      const d = deriveHero(hero);
+      const combat = state.combat && typeof state.combat === 'object' ? state.combat : null;
+      let unit = null;
+      if (combat && Array.isArray(combat.units)) {
+        unit = combat.units.find(function (u) {
+          return u && u.kind === 'hero' && String(u.refId) === String(heroId);
+        }) || null;
+      }
+      const maxKey = field === 'hp' ? 'maxHp' : field === 'mp' ? 'maxMp' : field === 'ip' ? 'maxIp' : '';
+      const max = field === 'fp' ? 99 : clamp(toInt(unit && unit[maxKey] != null ? unit[maxKey] : d[maxKey], 0), 0, 999);
+      const holder = unit || (hero.state || (hero.state = {}));
+      const before = clamp(toInt(holder[field], 0), 0, max);
+      const after = clamp(before + amount, 0, max);
+      const result = {
+        heroId: String(hero.id), heroName: str(hero.name), field: field, delta: amount,
+        before: before, after: after, max: max, clamped: after !== before + amount,
+        changed: after !== before, inCombat: !!unit
+      };
+      if (after === before) return result;
+      if (unit) {
+        if (field === 'hp') {
+          const wasAlive = unit.alive !== false;
+          if (wasAlive && after === 0) {
+            unit.hp = 0;
+            unit.guard = false;
+            knockOutUnit(combat, unit.id);
+          } else if (!wasAlive && after > 0) {
+            unit.alive = true;
+            unit.hp = after;
+            unit.guard = false;
+            if (combat.remaining && Array.isArray(combat.remaining[unit.side]) &&
+                combat.remaining[unit.side].indexOf(unit.id) < 0) {
+              combat.remaining[unit.side].push(unit.id);
+            }
+            addCombatLog(combat, unit.name + ' 重新站起（HP ' + after + '/' + max + '）。', 'success');
+          } else {
+            unit.hp = after;
+          }
+        } else {
+          unit[field] = after;
+        }
+        syncCombatToHeroes(state, combat);
+      } else {
+        hero.state[field] = after;
+      }
+      return result;
+    }
+
     function normalizeCombat(raw) {
       if (!raw || typeof raw !== 'object' || !Array.isArray(raw.units) || !raw.units.length) return null;
       const c = clone(raw);
@@ -2069,6 +2129,7 @@
       startCombat: startCombat, endTurn: endTurn,
       resolveAttack: resolveAttack, commitAttack: commitAttack, knockOutUnit: knockOutUnit,
       addCombatLog: addCombatLog, syncCombatToHeroes: syncCombatToHeroes,
+      adjustHeroResource: adjustHeroResource,
       normalizeCampaign: normalizeCampaign, normalizeState: normalizeState,
       pushHistory: pushHistory, initialState: initialState
     };

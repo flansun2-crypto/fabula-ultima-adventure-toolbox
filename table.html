@@ -106,6 +106,63 @@
               <div id="combat-body"></div>
             </section>
 
+            <section class="tt-panel tt-my-hero" id="my-hero-panel" aria-labelledby="my-hero-title" hidden>
+              <div class="tt-panel-head">
+                <div>
+                  <p class="tt-kicker">YOUR HERO</p>
+                  <h2 id="my-hero-title">我的英雄</h2>
+                  <p class="tt-panel-note" id="my-hero-note">认领英雄后，这里会出现只有你能看到的完整角色卡。</p>
+                </div>
+                <span class="tt-chip tt-chip-amber" id="my-hero-state" hidden></span>
+              </div>
+              <div class="tt-empty" id="my-hero-loading" hidden>
+                <span class="tt-ico" data-icon="scroll" aria-hidden="true"></span>
+                <span>正在从 GM 那里领取你的角色卡……</span>
+              </div>
+              <div id="my-hero-body" hidden>
+                <div id="my-hero-head"></div>
+                <div class="tt-my-vitals" id="my-hero-vitals"></div>
+                <p class="tt-my-vitals-note" id="my-hero-vitals-note"></p>
+                <details class="tt-my-details" id="my-hero-details">
+                  <summary>完整角色卡 <span class="tt-my-details-hint">属性 · 战斗 · 装备 · 技能 · 羁绊</span></summary>
+                  <div class="tt-my-sheet" id="my-hero-sheet"></div>
+                </details>
+                <div class="tt-my-requests" id="my-requests">
+                  <div class="tt-my-requests-head">
+                    <div>
+                      <p class="tt-kicker">RESOURCE REQUESTS</p>
+                      <h3>申请调整资源</h3>
+                      <p class="tt-panel-note">数值不会立刻改变：先在这里提交，等 GM 在网团控制台确认。一次只能申请一种资源。</p>
+                    </div>
+                    <span class="tt-request-count" id="my-request-count" hidden></span>
+                  </div>
+                  <form class="tt-request-form" id="my-request-form" novalidate>
+                    <div class="tt-field">
+                      <label for="my-request-field">资源</label>
+                      <select class="tt-select" id="my-request-field">
+                        <option value="hp">生命 HP</option>
+                        <option value="mp">精神 MP</option>
+                        <option value="ip">道具点 IP</option>
+                        <option value="fp">物语点 FP</option>
+                      </select>
+                    </div>
+                    <div class="tt-field">
+                      <label for="my-request-delta">变化量</label>
+                      <input class="tt-input" id="my-request-delta" type="number" inputmode="numeric" step="1" min="-99" max="99" placeholder="如 -3 或 5" autocomplete="off">
+                    </div>
+                    <div class="tt-field tt-request-note-field">
+                      <label for="my-request-note">说明<small>可选</small></label>
+                      <input class="tt-input" id="my-request-note" type="text" maxlength="160" placeholder="例如：喝下治疗药水" autocomplete="off">
+                    </div>
+                    <button class="tt-btn tt-btn-primary tt-request-submit" id="my-request-submit" type="submit">提交申请</button>
+                  </form>
+                  <p class="tt-request-preview" id="my-request-preview" aria-live="polite"></p>
+                  <p class="tt-inline-error" id="my-request-error" role="alert" hidden></p>
+                  <div class="tt-request-list" id="my-request-list"></div>
+                </div>
+              </div>
+            </section>
+
             <section class="tt-panel" id="party-panel" aria-labelledby="party-title">
               <div class="tt-panel-head">
                 <div>
@@ -114,7 +171,7 @@
                   <p class="tt-panel-note" id="party-note">英雄卡由 GM 发到牌桌，认领情况实时同步。</p>
                 </div>
                 <div class="tt-party-tools">
-                  <label for="claim-select">我的英雄</label>
+                  <label for="claim-select">认领英雄</label>
                   <select class="tt-select tt-select-sm" id="claim-select"></select>
                 </div>
               </div>
@@ -399,6 +456,8 @@
   <noscript>
     <div class="tt-noscript">这张牌桌需要启用 JavaScript 才能运行。请启用后刷新页面。</div>
   </noscript>
-  <script src="/table.js"></script>
+<script src="/data.js"></script>
+<script src="/core.js"></script>
+<script src="/table.js"></script>
 </body>
 </html>

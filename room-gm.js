@@ -21,6 +21,7 @@
   var API_STATE = '/api/gm/state?token=' + encodeURIComponent(gmToken);
   var API_KICK = '/api/gm/kick?token=' + encodeURIComponent(gmToken);
   var API_CHAT = '/api/chat?token=' + encodeURIComponent(gmToken);
+  var API_REQUEST = '/api/gm/request?token=' + encodeURIComponent(gmToken);
 
   var STATUS_LABELS = {
     dazed: '眩晕', angry: '愤怒', poisoned: '中毒', shaken: '动摇', slow: '缓慢', weak: '虚弱'
@@ -65,6 +66,11 @@
     noteTimer: null,
     dialogNoteTimer: null
   };
+  var heroRequests = {
+    items: [],
+    loaded: false,
+    busy: {}
+  };
 
   function byId(id) { return document.getElementById(id); }
 
@@ -106,6 +112,11 @@
             '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">TABLE</div><h3 id="room-gm-players-title">桌边玩家<span class="room-gm-player-count" id="room-gm-player-count"></span></h3></div></div>' +
             '<div class="room-gm-players" id="room-gm-players"></div>' +
           '</section>' +
+          '<section class="room-gm-card" aria-labelledby="room-gm-requests-title">' +
+            '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">HERO CHANGES</div><h3 id="room-gm-requests-title">英雄资源申请<span class="room-gm-player-count" id="room-gm-request-count"></span></h3></div></div>' +
+            '<div class="room-gm-requests" id="room-gm-requests"></div>' +
+            '<p class="room-gm-note">玩家提交 HP / MP / IP / FP 的增减申请；批准后只在这台电脑上应用，并立刻同步给牌桌。玩家不能直接改自己的数值。</p>' +
+          '</section>' +
           '<section class="room-gm-card" aria-labelledby="room-gm-sync-title">' +
             '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">SYNC</div><h3 id="room-gm-sync-title">牌桌同步</h3></div><button class="room-gm-btn is-primary is-small" type="button" id="room-gm-sync-now">立即同步</button></div>' +
             '<div class="room-gm-sync-row"><span class="room-gm-sync-state" id="room-gm-sync-state">尚未同步</span></div>' +
@@ -132,6 +143,8 @@
     els.links = byId('room-gm-links');
     els.players = byId('room-gm-players');
     els.playerCount = byId('room-gm-player-count');
+    els.requests = byId('room-gm-requests');
+    els.requestCount = byId('room-gm-request-count');
     els.syncState = byId('room-gm-sync-state');
     els.syncNow = byId('room-gm-sync-now');
     els.serviceInfo = byId('room-gm-service-info');
@@ -207,6 +220,11 @@
       if (!btn) return;
       kickPlayer(btn.getAttribute('data-kick-player') || '');
     });
+    els.requests.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-request-action]') : null;
+      if (!btn) return;
+      resolveHeroRequest(btn.getAttribute('data-request-id') || '', btn.getAttribute('data-request-action') || '');
+    });
     els.syncNow.addEventListener('click', function () {
       if (!info) { refreshInfo(); return; }
       maybePush(true);
@@ -281,7 +299,11 @@
     els.fab.classList.toggle('is-error', conn === 'error');
     var meta;
     if (!info) meta = conn === 'error' ? '未连接' : '连接中…';
-    else meta = onlineCount() + ' 人在线' + (conn === 'reconnecting' ? ' · 重连中' : '');
+    else {
+      meta = onlineCount() + ' 人在线' + (conn === 'reconnecting' ? ' · 重连中' : '');
+      var waiting = pendingRequestCount();
+      if (waiting) meta += ' · ' + waiting + ' 条申请';
+    }
     els.fabMeta.textContent = meta;
   }
 
@@ -298,6 +320,8 @@
     if (info) {
       els.statusline.appendChild(pill('房间 ' + info.code));
       els.statusline.appendChild(pill(onlineCount() + ' 人在线'));
+      var waitingRequests = pendingRequestCount();
+      if (waitingRequests) els.statusline.appendChild(pill(waitingRequests + ' 条英雄申请待处理', 'is-warn'));
     }
     if (conn === 'ok') els.statusline.appendChild(pill('实时同步中', 'is-ok'));
     else if (conn === 'reconnecting') els.statusline.appendChild(pill('连接中断，重连中…', 'is-warn'));
@@ -420,11 +444,169 @@
     renderInvites(info.invites || {});
     renderServiceInfo();
     renderPlayers();
+    if (Array.isArray(info.requests) && !heroRequests.loaded) applyHeroRequestHistory(info.requests);
+    renderHeroRequests();
     renderStatusline();
     updateFab();
     renderTavernPeople();
     updateTavernCompose();
     updateTavernLive();
+  }
+
+  /* ---------------------------- hero requests ----------------------------- */
+
+  var REQUEST_FIELDS = { hp: '生命 HP', mp: '精神 MP', ip: '道具点 IP', fp: '物语点 FP' };
+  var REQUEST_STATUSES = { pending: '等待处理', approved: '已批准', rejected: '已拒绝', cancelled: '已取消' };
+
+  function requestNode(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = String(text);
+    return node;
+  }
+
+  function pendingRequestCount() {
+    return (heroRequests.items || []).filter(function (r) { return r && r.status === 'pending'; }).length;
+  }
+
+  function applyHeroRequestHistory(list) {
+    heroRequests.items = (Array.isArray(list) ? list : []).filter(function (r) { return r && r.id; });
+    heroRequests.loaded = true;
+    renderHeroRequests();
+  }
+
+  function upsertHeroRequest(item) {
+    if (!item || !item.id) return;
+    var found = false;
+    for (var i = 0; i < heroRequests.items.length; i++) {
+      if (heroRequests.items[i].id === item.id) {
+        heroRequests.items[i] = item;
+        found = true;
+        break;
+      }
+    }
+    if (!found) heroRequests.items.unshift(item);
+    heroRequests.loaded = true;
+    renderHeroRequests();
+  }
+
+  function requestWhen(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function requestResolvedMeta(r) {
+    var bits = [];
+    if (r.resolvedBy === 'gm') bits.push('GM');
+    else if (r.resolvedBy === 'player') bits.push('玩家');
+    else if (r.status === 'cancelled') bits.push('系统');
+    var when = requestWhen(r.resolvedAt);
+    if (when) bits.push(when);
+    return bits.join(' · ');
+  }
+
+  function buildHeroRequestRow(r) {
+    var row = requestNode('div', 'room-gm-request' + (r.status === 'pending' ? ' is-pending' : ''));
+    var head = requestNode('div', 'room-gm-request-head');
+    var who = requestNode('div', 'room-gm-request-who');
+    who.appendChild(requestNode('b', 'room-gm-request-hero', r.heroName || '已移除的英雄'));
+    who.appendChild(requestNode('span', 'room-gm-request-player', ' · ' + (r.playerName || '玩家')));
+    head.appendChild(who);
+    head.appendChild(requestNode('span', 'room-gm-request-time', requestWhen(r.at)));
+    row.appendChild(head);
+
+    var change = requestNode('div', 'room-gm-request-change');
+    change.appendChild(requestNode('span', 'room-gm-request-field', REQUEST_FIELDS[r.field] || String(r.field || '')));
+    change.appendChild(requestNode('span', 'room-gm-request-delta' + (r.delta < 0 ? ' is-down' : ' is-up'), (r.delta > 0 ? '+' : '') + r.delta));
+    change.appendChild(requestNode('span', 'room-gm-request-before', '提交时 ' + r.before + ' → ' + r.after));
+    row.appendChild(change);
+    if (r.note) row.appendChild(requestNode('p', 'room-gm-request-note', '说明：' + r.note));
+
+    var foot = requestNode('div', 'room-gm-request-foot');
+    foot.appendChild(requestNode('span', 'room-gm-request-status is-' + (r.status || 'pending'), REQUEST_STATUSES[r.status] || String(r.status || '')));
+    if (r.status === 'pending') {
+      var busy = !!heroRequests.busy[r.id];
+      var fieldLabel = REQUEST_FIELDS[r.field] || '资源';
+      var reject = requestNode('button', 'room-gm-btn is-small', '拒绝');
+      reject.type = 'button';
+      reject.setAttribute('data-request-action', 'reject');
+      reject.setAttribute('data-request-id', r.id);
+      reject.disabled = busy;
+      reject.setAttribute('aria-label', '拒绝 ' + (r.playerName || '玩家') + ' 的' + fieldLabel + '申请');
+      var approve = requestNode('button', 'room-gm-btn is-primary is-small', busy ? '处理中…' : '批准');
+      approve.type = 'button';
+      approve.setAttribute('data-request-action', 'approve');
+      approve.setAttribute('data-request-id', r.id);
+      approve.disabled = busy;
+      approve.setAttribute('aria-label', '批准 ' + (r.playerName || '玩家') + ' 的' + fieldLabel + '申请');
+      foot.appendChild(reject);
+      foot.appendChild(approve);
+    } else {
+      var meta = requestResolvedMeta(r);
+      if (meta) foot.appendChild(requestNode('span', 'room-gm-request-resolved', meta));
+      if (r.resolveNote) foot.appendChild(requestNode('span', 'room-gm-request-resolved-note', r.resolveNote));
+    }
+    row.appendChild(foot);
+    return row;
+  }
+
+  function renderHeroRequests() {
+    if (!els.requests) return;
+    els.requests.textContent = '';
+    var pending = heroRequests.items.filter(function (r) { return r.status === 'pending'; }).sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    var resolved = heroRequests.items.filter(function (r) { return r.status !== 'pending'; }).sort(function (a, b) { return (b.resolvedAt || b.at || 0) - (a.resolvedAt || a.at || 0); }).slice(0, 8);
+    if (els.requestCount) els.requestCount.textContent = pending.length ? ' · ' + pending.length + ' 条待处理' : '';
+    if (!heroRequests.items.length) {
+      els.requests.appendChild(requestNode('div', 'room-gm-empty', heroRequests.loaded ? '还没有资源申请。玩家在牌桌的「我的英雄」里提交后会出现在这里。' : '正在读取资源申请…'));
+    } else {
+      pending.concat(resolved).forEach(function (r) { els.requests.appendChild(buildHeroRequestRow(r)); });
+      if (!pending.length) els.requests.appendChild(requestNode('div', 'room-gm-request-foot', '当前没有待处理的申请。'));
+    }
+    renderStatusline();
+    updateFab();
+  }
+
+  function resolveHeroRequest(id, action) {
+    if (!id || heroRequests.busy[id]) return;
+    if (action !== 'approve' && action !== 'reject') return;
+    var item = heroRequests.items.filter(function (r) { return r.id === id; })[0];
+    if (!item) return;
+
+    heroRequests.busy[id] = true;
+    renderHeroRequests();
+    fetch(API_REQUEST, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, action: action })
+    }).then(function (res) {
+      return parseFetch(res);
+    }).then(function (res) {
+      if (!res.json || !res.json.ok) throw new Error(errorMessage(res, '处理申请失败'));
+      var updated = res.json.request || null;
+      if (action === 'approve') {
+        var applied = null;
+        var failText = '';
+        try {
+          if (!window.FUApp || typeof window.FUApp.applyHeroResource !== 'function') throw new Error('工具箱尚未准备好。');
+          applied = window.FUApp.applyHeroResource(item.heroId, item.field, item.delta);
+        } catch (err) {
+          failText = err && err.message ? err.message : '未知错误';
+        }
+        if (failText) toast('申请已批准，但这边没能应用：' + failText, 'error');
+        else if (applied && !applied.changed) toast('申请已批准；数值已在边界，没有变化。', 'info');
+      } else {
+        toast('已拒绝这条申请。', 'info');
+      }
+      if (updated) upsertHeroRequest(updated);
+      else renderHeroRequests();
+    }).catch(function (err) {
+      toast('处理失败：' + (err && err.message ? err.message : '未知错误'), 'error');
+    }).then(function () {
+      delete heroRequests.busy[id];
+      renderHeroRequests();
+    });
   }
 
   function renderInvites(invites) {
@@ -678,6 +860,18 @@
       try {
         var data = JSON.parse(e.data);
         if (data && typeof data === 'object') applyStageData(data);
+      } catch (err) { /* ignore malformed */ }
+    });
+    es.addEventListener('requests', function (e) {
+      try {
+        var data = JSON.parse(e.data);
+        if (data && Array.isArray(data.requests)) applyHeroRequestHistory(data.requests);
+      } catch (err) { /* ignore malformed */ }
+    });
+    es.addEventListener('request', function (e) {
+      try {
+        var data = JSON.parse(e.data);
+        if (data && data.request) upsertHeroRequest(data.request);
       } catch (err) { /* ignore malformed */ }
     });
     es.onerror = function () {
@@ -2267,7 +2461,11 @@
     if (!force && nextSyncAt && Date.now() < nextSyncAt) return;
     var snapshot = buildSnapshot();
     if (!snapshot) return;
-    var key = JSON.stringify(snapshot);
+    var sheets = {};
+    try {
+      if (window.FUApp && typeof window.FUApp.buildHeroSheets === 'function') sheets = window.FUApp.buildHeroSheets() || {};
+    } catch (err) { sheets = {}; }
+    var key = JSON.stringify({ state: snapshot, sheets: sheets });
     if (!force && key === lastKey) return;
     pushBusy = true;
     snapshot.syncedAt = Date.now();
@@ -2275,7 +2473,7 @@
     fetch(API_STATE, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ state: snapshot })
+      body: JSON.stringify({ state: snapshot, heroSheets: sheets })
     }).then(function (res) {
       return parseFetch(res);
     }).then(function (res) {

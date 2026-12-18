@@ -974,6 +974,89 @@ test('来源标注：法术 / 装备 / 魔物 / 阿尔卡纳均来自核心规�
   assert(bySource['核心规则书'] > 0 && bySource['高度奇幻'] > 0 && bySource['奖励内容'] > 0, '职业资源应覆盖多种来源');
 });
 
+console.log('\n[12] 网团资源申请：服务端批准后的角色资源调整');
+test('非冲突时调整 HP/MP/IP/FP 并夹到 0..上限', function () {
+  const hero = makeHero({ id: 'res-hero', name: '资源测试' });
+  const max = FU.deriveHero(hero);
+  const s = { heroes: [hero], combat: null };
+  let r = FU.adjustHeroResource(s, hero.id, 'hp', -5);
+  eq(r.before, max.maxHp);
+  eq(r.after, max.maxHp - 5);
+  eq(r.changed, true);
+  eq(r.inCombat, false);
+  eq(r.clamped, false);
+  eq(hero.state.hp, max.maxHp - 5);
+
+  r = FU.adjustHeroResource(s, hero.id, 'hp', 99999);
+  eq(r.after, max.maxHp);
+  eq(r.clamped, true);
+  eq(hero.state.hp, max.maxHp);
+
+  r = FU.adjustHeroResource(s, hero.id, 'hp', -99999);
+  eq(r.before, max.maxHp);
+  eq(r.after, 0);
+  eq(r.clamped, true);
+  eq(hero.state.hp, 0);
+
+  r = FU.adjustHeroResource(s, hero.id, 'hp', 1);
+  eq(r.after, 1);
+  eq(hero.state.hp, 1);
+
+  r = FU.adjustHeroResource(s, hero.id, 'mp', -3);
+  eq(r.field, 'mp');
+  eq(r.after, max.maxMp - 3);
+  eq(hero.state.mp, max.maxMp - 3);
+
+  r = FU.adjustHeroResource(s, hero.id, 'ip', -2);
+  eq(r.after, Math.max(0, max.maxIp - 2));
+  eq(hero.state.ip, r.after);
+
+  r = FU.adjustHeroResource(s, hero.id, 'fp', 999);
+  eq(r.max, 99);
+  eq(r.after, 99);
+  eq(r.clamped, true);
+  eq(hero.state.fp, 99);
+});
+test('关闭认领/非法参数会报错', function () {
+  const hero = makeHero({ id: 'res-bad', name: '坏参数' });
+  const s = { heroes: [hero], combat: null };
+  assert.throws(function () { FU.adjustHeroResource(s, hero.id, 'xp', 1); }, /只能调整/);
+  assert.throws(function () { FU.adjustHeroResource(s, hero.id, 'hp', 0); }, /非零整数/);
+  assert.throws(function () { FU.adjustHeroResource(s, hero.id, 'hp', 1.5); }, /非零整数/);
+  assert.throws(function () { FU.adjustHeroResource(s, 'nope', 'hp', 1); }, /找不到/);
+  assert.throws(function () { FU.adjustHeroResource(null, hero.id, 'hp', 1); }, /英雄/);
+});
+test('冲突中 HP 以英雄单位为准，归零倒下、回升复活并写日志', function () {
+  const hero = makeHero({ id: 'res-combat', name: '战斗资源' });
+  const foe = FU.createFoeUnit(FU.mobByName.get('灰吼'), { role: 'minion', id: 'res-foe' });
+  const c = FU.startCombat({ heroes: [hero], foes: [foe], firstSide: 'hero' });
+  const unit = c.units.find(function (u) { return u.kind === 'hero'; });
+  const s = { heroes: [hero], combat: c };
+  hero.state.hp = 1;
+  unit.hp = 5;
+  let r = FU.adjustHeroResource(s, hero.id, 'hp', -10);
+  eq(r.inCombat, true);
+  eq(r.before, 5);
+  eq(r.after, 0);
+  eq(unit.alive, false);
+  eq(unit.hp, 0);
+  eq(hero.state.hp, 0);
+
+  r = FU.adjustHeroResource(s, hero.id, 'hp', 3);
+  eq(r.before, 0);
+  eq(r.after, 3);
+  eq(unit.alive, true);
+  eq(unit.hp, 3);
+  eq(hero.state.hp, 3);
+  assert(c.remaining[unit.side].indexOf(unit.id) >= 0, '复活后应重新进入本轮的剩余行动');
+  assert(c.log.some(function (entry) { return String(entry.text).indexOf('重新站起') >= 0; }), '复活应写入冲突日志');
+
+  r = FU.adjustHeroResource(s, hero.id, 'mp', -4);
+  eq(unit.mp, r.after);
+  eq(hero.state.mp, r.after);
+  eq(unit.alive, true);
+});
+
 console.log('\n========== 结果 ==========');
 console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
 process.exitCode = failed ? 1 : 0;

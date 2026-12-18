@@ -1903,6 +1903,47 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
 }
 .room-gm-foot b { color: var(--ink-soft); font-weight: 700; }
 
+/* 英雄资源申请 */
+.room-gm-requests { display: flex; flex-direction: column; gap: 8px; }
+.room-gm-request {
+  padding: 10px 11px;
+  border: 1px solid rgba(201, 190, 167, .45);
+  border-radius: 13px;
+  background: var(--paper-soft);
+}
+.room-gm-request.is-pending { border-color: rgba(179, 134, 67, .55); background: #fffaf0; }
+.room-gm-request-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.room-gm-request-who { min-width: 0; font-size: 12.5px; color: var(--ink-soft); }
+.room-gm-request-hero { font-family: var(--font-serif); font-size: 14px; font-weight: 600; color: var(--forest-ink); }
+.room-gm-request-player { color: var(--muted); }
+.room-gm-request-time { flex: 0 0 auto; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.room-gm-request-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 5px; }
+.room-gm-request-field { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--gold-deep); }
+.room-gm-request-delta { font-family: var(--font-serif); font-size: 18px; font-weight: 700; line-height: 1; }
+.room-gm-request-delta.is-up { color: #2d6a4f; }
+.room-gm-request-delta.is-down { color: #964b3d; }
+.room-gm-request-before { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.room-gm-request-note {
+  margin-top: 6px; padding: 6px 9px; border-radius: 9px;
+  background: rgba(255, 253, 248, .75);
+  font-size: 11.5px; line-height: 1.6; color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.room-gm-request-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; }
+.room-gm-request-foot .room-gm-btn:first-of-type { margin-left: auto; }
+.room-gm-request-status {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid rgba(201, 190, 167, .6);
+  background: rgba(255, 253, 248, .6);
+  font-size: 10.5px; font-weight: 700; line-height: 1.7; color: var(--ink-soft);
+}
+.room-gm-request-status.is-pending { color: #8a5c1e; border-color: rgba(179, 134, 67, .5); background: #f8eed9; }
+.room-gm-request-status.is-approved { color: #1f5a3e; border-color: rgba(79, 154, 118, .45); background: #e7f2ea; }
+.room-gm-request-status.is-rejected { color: #8a3b2c; border-color: rgba(190, 120, 100, .45); background: #f9e9e2; }
+.room-gm-request-status.is-cancelled { color: var(--muted); }
+.room-gm-request-resolved, .room-gm-request-resolved-note { font-size: 10.5px; color: var(--muted); }
+.room-gm-request-resolved-note { font-style: italic; }
+
 body.room-gm-locked { overflow: hidden; }
 
 /* 小屏 */
@@ -4042,6 +4083,66 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       return state;
     }
 
+    /* Adjust HP / MP / IP / FP outside the sheet editor (used by the online table's
+     * GM-approved resource requests). In a conflict the hero unit is authoritative,
+     * and HP changes go through the same KO / revive rules as the conflict page. */
+    function adjustHeroResource(state, heroId, field, delta) {
+      if (!state || !Array.isArray(state.heroes)) throw new Error('当前没有可调整的英雄。');
+      if (['hp', 'mp', 'ip', 'fp'].indexOf(field) < 0) throw new Error('只能调整 HP、MP、IP 或 FP。');
+      const amount = Number(delta);
+      if (!Number.isFinite(amount) || Math.round(amount) !== amount || amount === 0) {
+        throw new Error('变化量必须是非零整数。');
+      }
+      const hero = state.heroes.find(function (h) { return h && String(h.id) === String(heroId); });
+      if (!hero) throw new Error('找不到这个英雄。');
+      const d = deriveHero(hero);
+      const combat = state.combat && typeof state.combat === 'object' ? state.combat : null;
+      let unit = null;
+      if (combat && Array.isArray(combat.units)) {
+        unit = combat.units.find(function (u) {
+          return u && u.kind === 'hero' && String(u.refId) === String(heroId);
+        }) || null;
+      }
+      const maxKey = field === 'hp' ? 'maxHp' : field === 'mp' ? 'maxMp' : field === 'ip' ? 'maxIp' : '';
+      const max = field === 'fp' ? 99 : clamp(toInt(unit && unit[maxKey] != null ? unit[maxKey] : d[maxKey], 0), 0, 999);
+      const holder = unit || (hero.state || (hero.state = {}));
+      const before = clamp(toInt(holder[field], 0), 0, max);
+      const after = clamp(before + amount, 0, max);
+      const result = {
+        heroId: String(hero.id), heroName: str(hero.name), field: field, delta: amount,
+        before: before, after: after, max: max, clamped: after !== before + amount,
+        changed: after !== before, inCombat: !!unit
+      };
+      if (after === before) return result;
+      if (unit) {
+        if (field === 'hp') {
+          const wasAlive = unit.alive !== false;
+          if (wasAlive && after === 0) {
+            unit.hp = 0;
+            unit.guard = false;
+            knockOutUnit(combat, unit.id);
+          } else if (!wasAlive && after > 0) {
+            unit.alive = true;
+            unit.hp = after;
+            unit.guard = false;
+            if (combat.remaining && Array.isArray(combat.remaining[unit.side]) &&
+                combat.remaining[unit.side].indexOf(unit.id) < 0) {
+              combat.remaining[unit.side].push(unit.id);
+            }
+            addCombatLog(combat, unit.name + ' 重新站起（HP ' + after + '/' + max + '）。', 'success');
+          } else {
+            unit.hp = after;
+          }
+        } else {
+          unit[field] = after;
+        }
+        syncCombatToHeroes(state, combat);
+      } else {
+        hero.state[field] = after;
+      }
+      return result;
+    }
+
     function normalizeCombat(raw) {
       if (!raw || typeof raw !== 'object' || !Array.isArray(raw.units) || !raw.units.length) return null;
       const c = clone(raw);
@@ -4593,6 +4694,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       startCombat: startCombat, endTurn: endTurn,
       resolveAttack: resolveAttack, commitAttack: commitAttack, knockOutUnit: knockOutUnit,
       addCombatLog: addCombatLog, syncCombatToHeroes: syncCombatToHeroes,
+      adjustHeroResource: adjustHeroResource,
       normalizeCampaign: normalizeCampaign, normalizeState: normalizeState,
       pushHistory: pushHistory, initialState: initialState
     };
@@ -11060,12 +11162,34 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
 
   /* --------------------------------- boot --------------------------------- */
 
-  // 网团控制台（room-gm.js）只读取当前状态和调用 toast；不通过这里反向改状态。
+  // 网团控制台（room-gm.js）读取当前状态、推送玩家可见快照，并在 GM 确认资源申请时调用 applyHeroResource。
+  function roomHeroSheets() {
+    var sheets = {};
+    (state.heroes || []).forEach(function (hero) {
+      try {
+        var clean = FU.normalizeHero(FU.clone(hero));
+        clean.notes = '';
+        sheets[String(clean.id)] = clean;
+      } catch (err) { /* skip malformed hero */ }
+    });
+    return sheets;
+  }
+
+  function roomApplyHeroResource(heroId, field, delta) {
+    var result = FU.adjustHeroResource(state, heroId, field, delta);
+    if (result && result.changed) {
+      commit('已按申请调整 ' + result.heroName + ' 的 ' + result.field.toUpperCase() + '：' + result.before + ' → ' + result.after + '。', 'success');
+    }
+    return result;
+  }
+
   window.FUApp = {
     getState: function () { return state; },
     getFU: function () { return FU; },
     toast: toast,
-    navigate: gotoPage
+    navigate: gotoPage,
+    buildHeroSheets: roomHeroSheets,
+    applyHeroResource: roomApplyHeroResource
   };
 
   function bootApp() {
@@ -11112,6 +11236,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
   var API_STATE = '/api/gm/state?token=' + encodeURIComponent(gmToken);
   var API_KICK = '/api/gm/kick?token=' + encodeURIComponent(gmToken);
   var API_CHAT = '/api/chat?token=' + encodeURIComponent(gmToken);
+  var API_REQUEST = '/api/gm/request?token=' + encodeURIComponent(gmToken);
 
   var STATUS_LABELS = {
     dazed: '眩晕', angry: '愤怒', poisoned: '中毒', shaken: '动摇', slow: '缓慢', weak: '虚弱'
@@ -11156,6 +11281,11 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     noteTimer: null,
     dialogNoteTimer: null
   };
+  var heroRequests = {
+    items: [],
+    loaded: false,
+    busy: {}
+  };
 
   function byId(id) { return document.getElementById(id); }
 
@@ -11197,6 +11327,11 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
             '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">TABLE</div><h3 id="room-gm-players-title">桌边玩家<span class="room-gm-player-count" id="room-gm-player-count"></span></h3></div></div>' +
             '<div class="room-gm-players" id="room-gm-players"></div>' +
           '</section>' +
+          '<section class="room-gm-card" aria-labelledby="room-gm-requests-title">' +
+            '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">HERO CHANGES</div><h3 id="room-gm-requests-title">英雄资源申请<span class="room-gm-player-count" id="room-gm-request-count"></span></h3></div></div>' +
+            '<div class="room-gm-requests" id="room-gm-requests"></div>' +
+            '<p class="room-gm-note">玩家提交 HP / MP / IP / FP 的增减申请；批准后只在这台电脑上应用，并立刻同步给牌桌。玩家不能直接改自己的数值。</p>' +
+          '</section>' +
           '<section class="room-gm-card" aria-labelledby="room-gm-sync-title">' +
             '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">SYNC</div><h3 id="room-gm-sync-title">牌桌同步</h3></div><button class="room-gm-btn is-primary is-small" type="button" id="room-gm-sync-now">立即同步</button></div>' +
             '<div class="room-gm-sync-row"><span class="room-gm-sync-state" id="room-gm-sync-state">尚未同步</span></div>' +
@@ -11223,6 +11358,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     els.links = byId('room-gm-links');
     els.players = byId('room-gm-players');
     els.playerCount = byId('room-gm-player-count');
+    els.requests = byId('room-gm-requests');
+    els.requestCount = byId('room-gm-request-count');
     els.syncState = byId('room-gm-sync-state');
     els.syncNow = byId('room-gm-sync-now');
     els.serviceInfo = byId('room-gm-service-info');
@@ -11298,6 +11435,11 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       if (!btn) return;
       kickPlayer(btn.getAttribute('data-kick-player') || '');
     });
+    els.requests.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-request-action]') : null;
+      if (!btn) return;
+      resolveHeroRequest(btn.getAttribute('data-request-id') || '', btn.getAttribute('data-request-action') || '');
+    });
     els.syncNow.addEventListener('click', function () {
       if (!info) { refreshInfo(); return; }
       maybePush(true);
@@ -11372,7 +11514,11 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     els.fab.classList.toggle('is-error', conn === 'error');
     var meta;
     if (!info) meta = conn === 'error' ? '未连接' : '连接中…';
-    else meta = onlineCount() + ' 人在线' + (conn === 'reconnecting' ? ' · 重连中' : '');
+    else {
+      meta = onlineCount() + ' 人在线' + (conn === 'reconnecting' ? ' · 重连中' : '');
+      var waiting = pendingRequestCount();
+      if (waiting) meta += ' · ' + waiting + ' 条申请';
+    }
     els.fabMeta.textContent = meta;
   }
 
@@ -11389,6 +11535,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (info) {
       els.statusline.appendChild(pill('房间 ' + info.code));
       els.statusline.appendChild(pill(onlineCount() + ' 人在线'));
+      var waitingRequests = pendingRequestCount();
+      if (waitingRequests) els.statusline.appendChild(pill(waitingRequests + ' 条英雄申请待处理', 'is-warn'));
     }
     if (conn === 'ok') els.statusline.appendChild(pill('实时同步中', 'is-ok'));
     else if (conn === 'reconnecting') els.statusline.appendChild(pill('连接中断，重连中…', 'is-warn'));
@@ -11511,11 +11659,169 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     renderInvites(info.invites || {});
     renderServiceInfo();
     renderPlayers();
+    if (Array.isArray(info.requests) && !heroRequests.loaded) applyHeroRequestHistory(info.requests);
+    renderHeroRequests();
     renderStatusline();
     updateFab();
     renderTavernPeople();
     updateTavernCompose();
     updateTavernLive();
+  }
+
+  /* ---------------------------- hero requests ----------------------------- */
+
+  var REQUEST_FIELDS = { hp: '生命 HP', mp: '精神 MP', ip: '道具点 IP', fp: '物语点 FP' };
+  var REQUEST_STATUSES = { pending: '等待处理', approved: '已批准', rejected: '已拒绝', cancelled: '已取消' };
+
+  function requestNode(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = String(text);
+    return node;
+  }
+
+  function pendingRequestCount() {
+    return (heroRequests.items || []).filter(function (r) { return r && r.status === 'pending'; }).length;
+  }
+
+  function applyHeroRequestHistory(list) {
+    heroRequests.items = (Array.isArray(list) ? list : []).filter(function (r) { return r && r.id; });
+    heroRequests.loaded = true;
+    renderHeroRequests();
+  }
+
+  function upsertHeroRequest(item) {
+    if (!item || !item.id) return;
+    var found = false;
+    for (var i = 0; i < heroRequests.items.length; i++) {
+      if (heroRequests.items[i].id === item.id) {
+        heroRequests.items[i] = item;
+        found = true;
+        break;
+      }
+    }
+    if (!found) heroRequests.items.unshift(item);
+    heroRequests.loaded = true;
+    renderHeroRequests();
+  }
+
+  function requestWhen(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function requestResolvedMeta(r) {
+    var bits = [];
+    if (r.resolvedBy === 'gm') bits.push('GM');
+    else if (r.resolvedBy === 'player') bits.push('玩家');
+    else if (r.status === 'cancelled') bits.push('系统');
+    var when = requestWhen(r.resolvedAt);
+    if (when) bits.push(when);
+    return bits.join(' · ');
+  }
+
+  function buildHeroRequestRow(r) {
+    var row = requestNode('div', 'room-gm-request' + (r.status === 'pending' ? ' is-pending' : ''));
+    var head = requestNode('div', 'room-gm-request-head');
+    var who = requestNode('div', 'room-gm-request-who');
+    who.appendChild(requestNode('b', 'room-gm-request-hero', r.heroName || '已移除的英雄'));
+    who.appendChild(requestNode('span', 'room-gm-request-player', ' · ' + (r.playerName || '玩家')));
+    head.appendChild(who);
+    head.appendChild(requestNode('span', 'room-gm-request-time', requestWhen(r.at)));
+    row.appendChild(head);
+
+    var change = requestNode('div', 'room-gm-request-change');
+    change.appendChild(requestNode('span', 'room-gm-request-field', REQUEST_FIELDS[r.field] || String(r.field || '')));
+    change.appendChild(requestNode('span', 'room-gm-request-delta' + (r.delta < 0 ? ' is-down' : ' is-up'), (r.delta > 0 ? '+' : '') + r.delta));
+    change.appendChild(requestNode('span', 'room-gm-request-before', '提交时 ' + r.before + ' → ' + r.after));
+    row.appendChild(change);
+    if (r.note) row.appendChild(requestNode('p', 'room-gm-request-note', '说明：' + r.note));
+
+    var foot = requestNode('div', 'room-gm-request-foot');
+    foot.appendChild(requestNode('span', 'room-gm-request-status is-' + (r.status || 'pending'), REQUEST_STATUSES[r.status] || String(r.status || '')));
+    if (r.status === 'pending') {
+      var busy = !!heroRequests.busy[r.id];
+      var fieldLabel = REQUEST_FIELDS[r.field] || '资源';
+      var reject = requestNode('button', 'room-gm-btn is-small', '拒绝');
+      reject.type = 'button';
+      reject.setAttribute('data-request-action', 'reject');
+      reject.setAttribute('data-request-id', r.id);
+      reject.disabled = busy;
+      reject.setAttribute('aria-label', '拒绝 ' + (r.playerName || '玩家') + ' 的' + fieldLabel + '申请');
+      var approve = requestNode('button', 'room-gm-btn is-primary is-small', busy ? '处理中…' : '批准');
+      approve.type = 'button';
+      approve.setAttribute('data-request-action', 'approve');
+      approve.setAttribute('data-request-id', r.id);
+      approve.disabled = busy;
+      approve.setAttribute('aria-label', '批准 ' + (r.playerName || '玩家') + ' 的' + fieldLabel + '申请');
+      foot.appendChild(reject);
+      foot.appendChild(approve);
+    } else {
+      var meta = requestResolvedMeta(r);
+      if (meta) foot.appendChild(requestNode('span', 'room-gm-request-resolved', meta));
+      if (r.resolveNote) foot.appendChild(requestNode('span', 'room-gm-request-resolved-note', r.resolveNote));
+    }
+    row.appendChild(foot);
+    return row;
+  }
+
+  function renderHeroRequests() {
+    if (!els.requests) return;
+    els.requests.textContent = '';
+    var pending = heroRequests.items.filter(function (r) { return r.status === 'pending'; }).sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    var resolved = heroRequests.items.filter(function (r) { return r.status !== 'pending'; }).sort(function (a, b) { return (b.resolvedAt || b.at || 0) - (a.resolvedAt || a.at || 0); }).slice(0, 8);
+    if (els.requestCount) els.requestCount.textContent = pending.length ? ' · ' + pending.length + ' 条待处理' : '';
+    if (!heroRequests.items.length) {
+      els.requests.appendChild(requestNode('div', 'room-gm-empty', heroRequests.loaded ? '还没有资源申请。玩家在牌桌的「我的英雄」里提交后会出现在这里。' : '正在读取资源申请…'));
+    } else {
+      pending.concat(resolved).forEach(function (r) { els.requests.appendChild(buildHeroRequestRow(r)); });
+      if (!pending.length) els.requests.appendChild(requestNode('div', 'room-gm-request-foot', '当前没有待处理的申请。'));
+    }
+    renderStatusline();
+    updateFab();
+  }
+
+  function resolveHeroRequest(id, action) {
+    if (!id || heroRequests.busy[id]) return;
+    if (action !== 'approve' && action !== 'reject') return;
+    var item = heroRequests.items.filter(function (r) { return r.id === id; })[0];
+    if (!item) return;
+
+    heroRequests.busy[id] = true;
+    renderHeroRequests();
+    fetch(API_REQUEST, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, action: action })
+    }).then(function (res) {
+      return parseFetch(res);
+    }).then(function (res) {
+      if (!res.json || !res.json.ok) throw new Error(errorMessage(res, '处理申请失败'));
+      var updated = res.json.request || null;
+      if (action === 'approve') {
+        var applied = null;
+        var failText = '';
+        try {
+          if (!window.FUApp || typeof window.FUApp.applyHeroResource !== 'function') throw new Error('工具箱尚未准备好。');
+          applied = window.FUApp.applyHeroResource(item.heroId, item.field, item.delta);
+        } catch (err) {
+          failText = err && err.message ? err.message : '未知错误';
+        }
+        if (failText) toast('申请已批准，但这边没能应用：' + failText, 'error');
+        else if (applied && !applied.changed) toast('申请已批准；数值已在边界，没有变化。', 'info');
+      } else {
+        toast('已拒绝这条申请。', 'info');
+      }
+      if (updated) upsertHeroRequest(updated);
+      else renderHeroRequests();
+    }).catch(function (err) {
+      toast('处理失败：' + (err && err.message ? err.message : '未知错误'), 'error');
+    }).then(function () {
+      delete heroRequests.busy[id];
+      renderHeroRequests();
+    });
   }
 
   function renderInvites(invites) {
@@ -11769,6 +12075,18 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       try {
         var data = JSON.parse(e.data);
         if (data && typeof data === 'object') applyStageData(data);
+      } catch (err) { /* ignore malformed */ }
+    });
+    es.addEventListener('requests', function (e) {
+      try {
+        var data = JSON.parse(e.data);
+        if (data && Array.isArray(data.requests)) applyHeroRequestHistory(data.requests);
+      } catch (err) { /* ignore malformed */ }
+    });
+    es.addEventListener('request', function (e) {
+      try {
+        var data = JSON.parse(e.data);
+        if (data && data.request) upsertHeroRequest(data.request);
       } catch (err) { /* ignore malformed */ }
     });
     es.onerror = function () {
@@ -13358,7 +13676,11 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (!force && nextSyncAt && Date.now() < nextSyncAt) return;
     var snapshot = buildSnapshot();
     if (!snapshot) return;
-    var key = JSON.stringify(snapshot);
+    var sheets = {};
+    try {
+      if (window.FUApp && typeof window.FUApp.buildHeroSheets === 'function') sheets = window.FUApp.buildHeroSheets() || {};
+    } catch (err) { sheets = {}; }
+    var key = JSON.stringify({ state: snapshot, sheets: sheets });
     if (!force && key === lastKey) return;
     pushBusy = true;
     snapshot.syncedAt = Date.now();
@@ -13366,7 +13688,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     fetch(API_STATE, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ state: snapshot })
+      body: JSON.stringify({ state: snapshot, heroSheets: sheets })
     }).then(function (res) {
       return parseFetch(res);
     }).then(function (res) {
