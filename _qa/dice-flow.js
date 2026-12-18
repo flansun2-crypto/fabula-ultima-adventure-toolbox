@@ -79,9 +79,11 @@ const KEY = 'fu-adventure-toolbox-v1';
     })));
 
     // manual mode: d6+d6 with forced 6 -> crit, DL 7
-    await S.setValue('#dice-hero', '', 'change');
+    await S.click('[data-action="dice-mode"][data-mode="manual"]');
+    await S.sleep(150);
     console.log('MANUAL FIELDS', await S.eval(() => ({
-      hero: document.querySelector('#dice-hero').value,
+      pressed: document.querySelector('[data-action="dice-mode"][data-mode="manual"]').getAttribute('aria-pressed'),
+      heroSelect: !!document.querySelector('#dice-hero'),
       manualA: !!document.querySelector('#dice-manual-a'),
       manualB: !!document.querySelector('#dice-manual-b'),
       attrA: !!document.querySelector('#dice-attr-a')
@@ -99,8 +101,38 @@ const KEY = 'fu-adventure-toolbox-v1';
     })));
     console.log('SHOT', await S.shot('dice-03-manual-crit'));
 
-    // restore random and pick Kamyra again
+    // NPC mode: GM rolls for a named NPC / enemy, public check without hero FP
+    await S.click('[data-action="dice-mode"][data-mode="npc"]');
+    await S.sleep(150);
+    await S.setValue('#dice-npc-name', '灰吼 A');
+    await S.setValue('#dice-manual-a', '8', 'change');
+    await S.setValue('#dice-manual-b', '10', 'change');
+    await S.eval(() => { Math.random = () => 0.999; });
+    await S.click('[data-action="dice-dl"][data-dl="10"]');
+    await S.sleep(120);
+    await S.click('[data-action="dice-roll"]');
+    await S.sleep(700);
+    const npcRoll = await S.eval((key) => ({
+      stage: document.querySelector('.dice-stage').innerText.replace(/\s+/g, ' '),
+      fpButton: !!document.querySelector('[data-action="dice-fp"]'),
+      historyTitle: JSON.parse(localStorage.getItem(key)).history[0].title,
+      nameValue: document.querySelector('#dice-npc-name').value,
+      note: document.querySelector('#dice-check-note').textContent,
+      pressed: document.querySelector('[data-action="dice-mode"][data-mode="npc"]').getAttribute('aria-pressed')
+    }), KEY);
+    console.log('NPC ROLL', npcRoll);
+    if (npcRoll.stage.indexOf('NPC / 敌方 · 灰吼 A') < 0 || npcRoll.stage.indexOf('d10') < 0) throw new Error('NPC roll stage not labelled');
+    if (!/^NPC · 灰吼 A · d8 \+ d10/.test(npcRoll.historyTitle)) throw new Error('NPC history title unexpected: ' + npcRoll.historyTitle);
+    if (npcRoll.fpButton) throw new Error('NPC roll must not show hero FP button');
+    if (npcRoll.pressed !== 'true') throw new Error('NPC mode not pressed');
+    if (npcRoll.nameValue !== '灰吼 A') throw new Error('NPC name was not kept');
+    if (npcRoll.note.indexOf('NPC · 灰吼 A') < 0) throw new Error('NPC check note not updated: ' + npcRoll.note);
+    console.log('SHOT', await S.shot('dice-03b-npc'));
+
+    // restore random, switch back to hero mode, and pick Kamyra again
     await S.eval(() => { Math.random = window.__origRandom; });
+    await S.click('[data-action="dice-mode"][data-mode="hero"]');
+    await S.sleep(200);
     const kamyraId = await S.eval(() => {
       const sel = document.querySelector('#dice-hero');
       const opt = Array.from(sel.options).find(o => o.textContent.includes('卡米拉'));

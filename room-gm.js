@@ -109,6 +109,10 @@
             '<div class="room-gm-links" id="room-gm-links"></div>' +
             '<p class="room-gm-hint">局域网链接适合连同一个 Wi-Fi 的朋友；远程朋友需要公网链接（启动时加 <code>--public-url</code> 或 <code>--tunnel</code>）。朋友在手机上打开链接就能加入桌边。</p>' +
           '</section>' +
+          '<section class="room-gm-card room-gm-roll-card" aria-labelledby="room-gm-roll-title">' +
+            '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">NPC DICE</div><h3 id="room-gm-roll-title">替 NPC / 敌方掷骰</h3></div><button class="room-gm-btn is-primary is-small" type="button" data-room-gm-roll="npc">打开掷骰页</button></div>' +
+            '<p class="room-gm-note">在「掷骰与检定」页把「掷骰者」切到 <b>NPC / 敌方</b>，输入名字、选两枚骰即可。结果会写入公开检定记录，并同步到玩家牌桌的公开掷骰流。</p>' +
+          '</section>' +
           '<section class="room-gm-card" aria-labelledby="room-gm-players-title">' +
             '<div class="room-gm-card-head"><div class="room-gm-card-title"><div class="room-gm-card-kicker">TABLE</div><h3 id="room-gm-players-title">桌边玩家<span class="room-gm-player-count" id="room-gm-player-count"></span></h3></div></div>' +
             '<div class="room-gm-players" id="room-gm-players"></div>' +
@@ -181,7 +185,14 @@
     });
     els.layer.addEventListener('click', function (e) {
       var closer = e.target.closest ? e.target.closest('[data-room-gm-close]') : null;
-      if (closer) closeDrawer();
+      if (closer) { closeDrawer(); return; }
+      var rollBtn = e.target.closest ? e.target.closest('[data-room-gm-roll]') : null;
+      if (rollBtn) {
+        closeDrawer();
+        if (window.FUApp && typeof window.FUApp.openDiceRoller === 'function') {
+          window.FUApp.openDiceRoller(rollBtn.getAttribute('data-room-gm-roll') || 'npc');
+        }
+      }
     });
     document.addEventListener('keydown', function (e) {
       if (!drawerOpen) return;

@@ -103,6 +103,8 @@
     var firstProfiles = first ? FU.heroAttackProfiles(first) : [];
     return {
       heroId: first ? first.id : '',
+      mode: 'hero',
+      npcName: '',
       attrA: 'dex',
       attrB: 'ins',
       manualA: 8,
@@ -550,6 +552,7 @@
   }
 
   onAction('navigate', function (el) { gotoPage(el.dataset.page); });
+  onAction('open-npc-roll', function () { openDiceRoller('npc'); });
   onAction('modal-close', requestCloseModal);
   onAction('modal-backdrop', requestCloseModal);
   onAction('confirm-cancel', cancelConfirm);
@@ -647,6 +650,7 @@
       '<button class="quick-card" type="button" data-action="navigate" data-page="combat"><span class="quick-icon">' + icon('swords') + '</span><span class="quick-copy"><span class="quick-title">' + combatQuickTitle + '</span><span class="quick-desc">' + combatQuickDesc + '</span></span><span class="quick-arrow">' + icon('chevron') + '</span></button>' +
       '<button class="quick-card" type="button" data-action="new-hero"><span class="quick-icon">' + icon('users') + '</span><span class="quick-copy"><span class="quick-title">创建英雄</span><span class="quick-desc">从模板开始，或自由填写角色卡</span></span><span class="quick-arrow">' + icon('chevron') + '</span></button>' +
       '<button class="quick-card" type="button" data-action="navigate" data-page="campaign"><span class="quick-icon">' + icon('map') + '</span><span class="quick-copy"><span class="quick-title">主持战役</span><span class="quick-desc">命刻、伏笔、NPC 与团记</span></span><span class="quick-arrow">' + icon('chevron') + '</span></button>' +
+      '<button class="quick-card" type="button" data-action="open-npc-roll"><span class="quick-icon">' + icon('target') + '</span><span class="quick-copy"><span class="quick-title">NPC / 敌方掷骰</span><span class="quick-desc">替 NPC 与敌方掷属性检定，记录公开可查</span></span><span class="quick-arrow">' + icon('chevron') + '</span></button>' +
     '</div>';
 
     var teamHTML;
@@ -3063,6 +3067,7 @@
   /* --------------------------------- dice ---------------------------------- */
 
   var DICE_ATTR_KEYS = ['dex', 'ins', 'mig', 'wlp'];
+  var DICE_MODES = ['hero', 'npc', 'manual'];
   var DICE_AFFINITIES = [
     { id: 'normal', label: '正常' },
     { id: 'weak', label: '弱点（×2）' },
@@ -3107,6 +3112,10 @@
     var d = ui.dice;
     var a = d.attack;
     if (d.heroId && !heroById(d.heroId)) d.heroId = '';
+    if (DICE_MODES.indexOf(d.mode) < 0) d.mode = state.heroes.length ? 'hero' : 'manual';
+    if (d.mode === 'hero' && !state.heroes.length) d.mode = 'manual';
+    if (d.mode === 'hero' && !d.heroId) d.heroId = state.heroes[0] ? state.heroes[0].id : '';
+    if (typeof d.npcName !== 'string') d.npcName = '';
     if (a.heroId && !heroById(a.heroId)) { a.heroId = ''; a.profileId = ''; }
     if (DICE_ATTR_KEYS.indexOf(d.attrA) < 0) d.attrA = 'dex';
     if (DICE_ATTR_KEYS.indexOf(d.attrB) < 0) d.attrB = 'ins';
@@ -3134,20 +3143,41 @@
 
   function dicePool() {
     var d = ui.dice;
-    var hero = d.heroId ? heroById(d.heroId) : null;
-    if (hero) {
-      var sides = [Number(hero.attrs[d.attrA]) || 8, Number(hero.attrs[d.attrB]) || 8];
-      return { hero: hero, sides: sides, labels: [FU.ATTRS[d.attrA].upper, FU.ATTRS[d.attrB].upper] };
+    var mode = DICE_MODES.indexOf(d.mode) >= 0 ? d.mode : 'manual';
+    if (mode === 'hero') {
+      var hero = d.heroId ? heroById(d.heroId) : null;
+      if (!hero && state.heroes.length) hero = state.heroes[0];
+      if (hero) {
+        var sides = [Number(hero.attrs[d.attrA]) || 8, Number(hero.attrs[d.attrB]) || 8];
+        return { mode: 'hero', hero: hero, npcName: '', sides: sides, labels: [FU.ATTRS[d.attrA].upper, FU.ATTRS[d.attrB].upper] };
+      }
+      mode = 'manual';
     }
     var manualA = diceInt(d.manualA, 8);
     var manualB = diceInt(d.manualB, 8);
-    return { hero: null, sides: [manualA, manualB], labels: ['d' + manualA, 'd' + manualB] };
+    if (mode === 'npc') {
+      return { mode: 'npc', hero: null, npcName: String(d.npcName || '').trim(), sides: [manualA, manualB], labels: ['d' + manualA, 'd' + manualB] };
+    }
+    return { mode: 'manual', hero: null, npcName: '', sides: [manualA, manualB], labels: ['d' + manualA, 'd' + manualB] };
   }
 
   function diceHeroOptionsHTML(selectedId) {
-    return '<option value="">手动设定骰面</option>' + state.heroes.map(function (h) {
+    return state.heroes.map(function (h) {
       return '<option value="' + esc(h.id) + '"' + (h.id === selectedId ? ' selected' : '') + '>' + esc(h.name) + '</option>';
     }).join('');
+  }
+
+  function diceNpcNameSuggestions() {
+    var names = [];
+    function add(value) {
+      var name = String(value || '').trim();
+      if (name && names.indexOf(name) < 0) names.push(name);
+    }
+    var camp = activeCampaign();
+    if (camp && camp.npcs) camp.npcs.forEach(function (npc) { if (npc) add(npc.name); });
+    var combat = state.combat;
+    if (combat && combat.units) combat.units.forEach(function (unit) { if (unit && unit.kind === 'foe') add(unit.name); });
+    return names.slice(0, 40);
   }
 
   function diceAttrOptionsHTML(hero, selected) {
@@ -3179,17 +3209,24 @@
     var r = d.result;
     var pool = dicePool();
     if (!r) {
-      var emptyHead = pool.hero
-        ? esc(pool.hero.name) + ' · ' + esc(pool.labels[0]) + ' + ' + esc(pool.labels[1])
-        : '手动骰面 · ' + esc(pool.labels[0]) + ' + ' + esc(pool.labels[1]);
+      var emptyHead;
+      if (pool.mode === 'npc') {
+        emptyHead = 'NPC / 敌方 · ' + esc(pool.npcName || '未命名 NPC') + ' · ' + esc(pool.labels[0]) + ' + ' + esc(pool.labels[1]);
+      } else if (pool.hero) {
+        emptyHead = esc(pool.hero.name) + ' · ' + esc(pool.labels[0]) + ' + ' + esc(pool.labels[1]);
+      } else {
+        emptyHead = '手动骰面 · ' + esc(pool.labels[0]) + ' + ' + esc(pool.labels[1]);
+      }
       return '<div class="dice-stage">' +
-        '<div class="stage-head"><span class="stage-label">检定结果</span><span class="stage-hero">' + emptyHead + '</span></div>' +
-        '<div class="stage-empty">' + icon('dice') + '<br>还没有结果。调整参数后掷骰，结果会显示在这里。</div>' +
+        '<div class="stage-head"><span class="stage-label">检定结果</span><span class="stage-hero"' + (pool.mode === 'npc' ? ' id="dice-empty-head"' : '') + '>' + emptyHead + '</span></div>' +
+        '<div class="stage-empty">' + icon(pool.mode === 'npc' ? 'target' : 'dice') + '<br>还没有结果。调整参数后掷骰，结果会显示在这里。</div>' +
       '</div>';
     }
-    var head = r.heroId
-      ? esc(r.heroName || '') + ' · ' + esc(r.labelA || '') + ' + ' + esc(r.labelB || '')
-      : '手动骰面 · d' + r.dice[0] + ' + d' + r.dice[1];
+    var head = r.rollKind === 'npc'
+      ? 'NPC / 敌方 · ' + esc(r.npcName || '未命名 NPC') + ' · d' + r.dice[0] + ' + d' + r.dice[1]
+      : r.heroId
+        ? esc(r.heroName || '') + ' · ' + esc(r.labelA || '') + ' + ' + esc(r.labelB || '')
+        : '手动骰面 · d' + r.dice[0] + ' + d' + r.dice[1];
     var note = r.outcome === 'crit'
       ? '大成功：检定自动成功，并且可以使用一个机会。'
       : r.outcome === 'fumble'
@@ -3214,33 +3251,50 @@
     var d = ui.dice;
     var pool = dicePool();
     var hero = pool.hero;
-    var heroField;
-    if (state.heroes.length) {
-      heroField = '<div class="field"><label class="field-label" for="dice-hero">英雄 <small>选「手动设定骰面」可不依赖英雄</small></label>' +
-        '<select class="select" id="dice-hero" data-change="dice-hero">' + diceHeroOptionsHTML(d.heroId) + '</select></div>';
+    var mode = pool.mode;
+    var modeButtons = [
+      { id: 'hero', label: '英雄', iconName: 'user', disabled: !state.heroes.length },
+      { id: 'npc', label: 'NPC / 敌方', iconName: 'target', disabled: false },
+      { id: 'manual', label: '手动骰面', iconName: 'dice', disabled: false }
+    ].map(function (item) {
+      var active = mode === item.id;
+      return '<button class="seg-btn dice-mode-btn' + (active ? ' active' : '') + '" type="button" data-action="dice-mode" data-mode="' + item.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (item.disabled ? ' disabled' : '') + '>' + icon(item.iconName) + ' ' + item.label + '</button>';
+    }).join('');
+    var modeTip = mode === 'hero'
+      ? '用英雄的两项属性骰'
+      : mode === 'npc'
+        ? 'GM 替 NPC / 敌方掷属性检定，可自由输入名字'
+        : '不依赖英雄，自由选择两枚骰子';
+    var topFields;
+    if (mode === 'hero' && hero) {
+      topFields = '<div class="field"><label class="field-label" for="dice-hero">英雄</label>' +
+          '<select class="select" id="dice-hero" data-change="dice-hero">' + diceHeroOptionsHTML(d.heroId) + '</select></div>' +
+        '<div class="field"><label class="field-label" for="dice-attr-a">属性 A</label>' +
+          '<select class="select" id="dice-attr-a" data-change="dice-attr-a">' + diceAttrOptionsHTML(hero, d.attrA) + '</select></div>' +
+        '<div class="field"><label class="field-label" for="dice-attr-b">属性 B</label>' +
+          '<select class="select" id="dice-attr-b" data-change="dice-attr-b">' + diceAttrOptionsHTML(hero, d.attrB) + '</select></div>';
+    } else if (mode === 'npc') {
+      topFields = '<div class="field"><label class="field-label" for="dice-npc-name">NPC / 敌方 <small>可输入任意名字</small></label>' +
+          '<input class="input" id="dice-npc-name" type="text" maxlength="40" value="' + esc(String(d.npcName || '')) + '" placeholder="例如：灰吼 A / 酒保老葛" list="dice-npc-names" autocomplete="off" data-input="dice-npc-name">' +
+          '<datalist id="dice-npc-names">' + diceNpcNameSuggestions().map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join('') + '</datalist></div>' +
+        '<div class="field"><label class="field-label" for="dice-manual-a">骰子 A</label>' +
+          '<select class="select" id="dice-manual-a" data-change="dice-manual-a">' + diceSideOptionsHTML(d.manualA) + '</select></div>' +
+        '<div class="field"><label class="field-label" for="dice-manual-b">骰子 B</label>' +
+          '<select class="select" id="dice-manual-b" data-change="dice-manual-b">' + diceSideOptionsHTML(d.manualB) + '</select></div>';
     } else {
-      heroField = '<div class="field"><label class="field-label" for="dice-hero">英雄 <small>尚无英雄，使用手动骰面</small></label>' +
-        '<select class="select" id="dice-hero" disabled><option value="">尚无英雄 · 手动骰面</option></select></div>';
-    }
-    var aField;
-    var bField;
-    if (hero) {
-      aField = '<div class="field"><label class="field-label" for="dice-attr-a">属性 A</label>' +
-        '<select class="select" id="dice-attr-a" data-change="dice-attr-a">' + diceAttrOptionsHTML(hero, d.attrA) + '</select></div>';
-      bField = '<div class="field"><label class="field-label" for="dice-attr-b">属性 B</label>' +
-        '<select class="select" id="dice-attr-b" data-change="dice-attr-b">' + diceAttrOptionsHTML(hero, d.attrB) + '</select></div>';
-    } else {
-      aField = '<div class="field"><label class="field-label" for="dice-manual-a">骰子 A</label>' +
-        '<select class="select" id="dice-manual-a" data-change="dice-manual-a">' + diceSideOptionsHTML(d.manualA) + '</select></div>';
-      bField = '<div class="field"><label class="field-label" for="dice-manual-b">骰子 B</label>' +
-        '<select class="select" id="dice-manual-b" data-change="dice-manual-b">' + diceSideOptionsHTML(d.manualB) + '</select></div>';
+      topFields = '<div class="field"><label class="field-label" for="dice-manual-a">骰子 A</label>' +
+          '<select class="select" id="dice-manual-a" data-change="dice-manual-a">' + diceSideOptionsHTML(d.manualA) + '</select></div>' +
+        '<div class="field"><label class="field-label" for="dice-manual-b">骰子 B</label>' +
+          '<select class="select" id="dice-manual-b" data-change="dice-manual-b">' + diceSideOptionsHTML(d.manualB) + '</select></div>';
     }
     var chips = [7, 10, 13, 16].map(function (n) {
       var active = Number(d.dl) === n && !trimSlash(d.customDl);
       return '<button class="dl-chip' + (active ? ' active' : '') + '" type="button" data-action="dice-dl" data-dl="' + n + '" aria-pressed="' + (active ? 'true' : 'false') + '"><b>DL</b>' + n + '</button>';
     }).join('');
     return '<div class="dice-form">' +
-      '<div class="form-grid form-grid-3">' + heroField + aField + bField + '</div>' +
+      '<div class="dice-mode-row"><span class="field-label">掷骰者</span><div class="segmented dice-mode-btns" role="group" aria-label="选择掷骰者">' + modeButtons + '</div><span class="dice-mode-tip">' + esc(modeTip) + '</span></div>' +
+      (mode === 'npc' ? '<p class="dice-mode-note">' + icon('info') + ' 结果会写入「公开检定记录」；在线网团中会同步到所有玩家的公开掷骰流。</p>' : '') +
+      '<div class="' + (mode === 'manual' ? 'form-grid' : 'form-grid form-grid-3') + '">' + topFields + '</div>' +
       '<div class="mod-row mt-12">' +
         '<div class="field"><label class="field-label" for="dice-mod">修正值</label><input class="input" id="dice-mod" type="number" step="1" value="' + esc(String(d.mod)) + '" data-input="dice-mod"></div>' +
         '<div class="field"><label class="field-label" for="dice-custom-dl">自定义 DL</label><input class="input" id="dice-custom-dl" type="number" min="0" step="1" value="' + esc(String(d.customDl)) + '" placeholder="留空则使用常用难度" data-input="dice-custom-dl"></div>' +
@@ -3250,7 +3304,7 @@
         '<span class="roll-hint">大成功：两骰同点且结果不低于 6；大失败：双 1。</span>' +
         '<div class="btn-group">' +
           (hero ? '<button class="btn btn-soft" type="button" data-action="dice-fill-init">' + icon('compass') + ' 填入先攻修正</button>' : '') +
-          '<button class="btn btn-primary" type="button" data-action="dice-roll">' + icon('dice') + ' 掷骰</button>' +
+          '<button class="btn btn-primary" type="button" data-action="dice-roll">' + icon(mode === 'npc' ? 'target' : 'dice') + (mode === 'npc' ? ' 为 NPC 掷骰' : ' 掷骰') + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -3505,13 +3559,15 @@
       ? '<button class="btn btn-ghost" type="button" data-action="clear-history">' + icon('trash') + '清空记录</button>'
       : '') +
       '<button class="btn btn-primary" type="button" data-action="navigate" data-page="combat">' + icon('swords') + '前往冲突</button>';
-    var checkNote = pool.hero ? esc(pool.hero.name) + ' · ' + esc(pool.labels.join(' + ')) : '手动骰面';
+    var checkNote = pool.mode === 'npc'
+      ? 'NPC · ' + esc(pool.npcName || '未命名 NPC')
+      : pool.hero ? esc(pool.hero.name) + ' · ' + esc(pool.labels.join(' + ')) : '手动骰面';
     return pageHead('DICE & CHECKS', '掷骰与检定',
-      '属性检定、攻击命中与伤害预览。自动处理大成功、大失败与伤害相性，结果会写入最近的检定记录。',
+      '属性检定、攻击命中与伤害预览。自动处理大成功、大失败与伤害相性；「掷骰者」可切换英雄、NPC / 敌方或手动骰面，结果会写入最近的检定记录。',
       actions) +
       '<div class="dice-grid">' +
         '<div class="dice-col">' +
-          '<div class="card"><div class="card-head"><div><div class="card-kicker">ATTRIBUTE CHECK</div><h2>属性检定</h2></div><span class="card-note">' + checkNote + '</span></div>' +
+          '<div class="card"><div class="card-head"><div><div class="card-kicker">ATTRIBUTE CHECK</div><h2>属性检定</h2></div><span class="card-note" id="dice-check-note">' + checkNote + '</span></div>' +
             '<div id="dice-stage-wrap">' + diceStageHTML() + '</div>' + diceCheckFormHTML() + '</div>' +
           quickAttackCardHTML() +
         '</div>' +
@@ -3545,6 +3601,7 @@
   }
 
   onChange('dice-hero', function (el) {
+    ui.dice.mode = 'hero';
     ui.dice.heroId = el.value;
     resetDiceCheck();
     renderPage();
@@ -3572,6 +3629,18 @@
     ui.dice.manualB = diceInt(el.value, 8);
     resetDiceCheck();
     renderPage();
+  });
+
+  onInput('dice-npc-name', function (el) {
+    var d = ui.dice;
+    d.npcName = String(el.value || '');
+    d.result = null;
+    d.fpAwarded = false;
+    d.fresh = false;
+    var wrap = $('#dice-stage-wrap');
+    if (wrap) wrap.innerHTML = diceStageHTML();
+    var note = $('#dice-check-note');
+    if (note) note.textContent = 'NPC · ' + (d.npcName.trim() || '未命名 NPC');
   });
 
   onInput('dice-mod', function (el) {
@@ -3605,6 +3674,25 @@
     renderPage();
   });
 
+  onAction('dice-mode', function (el) {
+    var mode = el.dataset.mode;
+    if (DICE_MODES.indexOf(mode) < 0) return;
+    if (mode === 'hero' && !state.heroes.length) {
+      toast('还没有英雄，先用「NPC / 敌方」或「手动骰面」。');
+      return;
+    }
+    ui.dice.mode = mode;
+    if (mode === 'hero' && !heroById(ui.dice.heroId)) {
+      ui.dice.heroId = state.heroes[0] ? state.heroes[0].id : '';
+    }
+    resetDiceCheck();
+    renderPage();
+    if (mode === 'npc') {
+      var input = $('#dice-npc-name');
+      if (input) { try { input.focus(); } catch (err) {} }
+    }
+  });
+
   onAction('dice-roll', function () {
     var d = ui.dice;
     ensureDiceDefaults();
@@ -3614,15 +3702,22 @@
     var r = FU.rollCheck({ dice: pool.sides, mod: d.mod, dl: d.dl });
     r.heroId = pool.hero ? pool.hero.id : null;
     r.heroName = pool.hero ? pool.hero.name : '';
+    r.rollKind = pool.mode;
+    r.npcName = pool.npcName || '';
     r.labelA = pool.labels[0];
     r.labelB = pool.labels[1];
     d.result = r;
     d.fpAwarded = false;
     d.fresh = true;
     d.rollToken += 1;
-    var title = pool.hero
-      ? pool.hero.name + ' · ' + pool.labels[0] + ' + ' + pool.labels[1] + ' 检定'
-      : '手动检定 · ' + pool.labels[0] + ' + ' + pool.labels[1];
+    var title;
+    if (pool.mode === 'npc') {
+      title = 'NPC · ' + (pool.npcName || '未命名 NPC') + ' · ' + pool.labels[0] + ' + ' + pool.labels[1] + ' 检定';
+    } else if (pool.hero) {
+      title = pool.hero.name + ' · ' + pool.labels[0] + ' + ' + pool.labels[1] + ' 检定';
+    } else {
+      title = '手动检定 · ' + pool.labels[0] + ' + ' + pool.labels[1];
+    }
     FU.pushHistory(state, {
       type: 'check',
       title: title,
@@ -6475,11 +6570,27 @@
     return result;
   }
 
+  function openDiceRoller(mode) {
+    if (DICE_MODES.indexOf(mode) < 0) mode = 'npc';
+    if (mode === 'hero' && !state.heroes.length) mode = 'manual';
+    ui.dice.mode = mode;
+    if (mode === 'hero' && !heroById(ui.dice.heroId)) {
+      ui.dice.heroId = state.heroes[0] ? state.heroes[0].id : '';
+    }
+    resetDiceCheck();
+    gotoPage('dice');
+    if (mode === 'npc') {
+      var input = $('#dice-npc-name');
+      if (input) { try { input.focus(); } catch (err) {} }
+    }
+  }
+
   window.FUApp = {
     getState: function () { return state; },
     getFU: function () { return FU; },
     toast: toast,
     navigate: gotoPage,
+    openDiceRoller: openDiceRoller,
     buildHeroSheets: roomHeroSheets,
     applyHeroResource: roomApplyHeroResource
   };

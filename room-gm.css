@@ -198,6 +198,11 @@
   background: rgba(255, 253, 248, .88);
   box-shadow: 0 6px 18px rgba(45, 35, 18, .05);
 }
+.room-gm-roll-card {
+  border-color: rgba(179, 134, 67, .42);
+  background: linear-gradient(145deg, rgba(255, 253, 247, .96), rgba(247, 238, 219, .9));
+}
+.room-gm-roll-card .room-gm-card-head { align-items: center; }
 .room-gm-card-head {
   display: flex;
   align-items: center;
