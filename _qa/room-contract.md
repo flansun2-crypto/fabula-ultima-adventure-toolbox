@@ -94,7 +94,7 @@
 - `event: presence` → `data: {"players":[...],"gmOnline":true|false}`（玩家为服务端已知的全部玩家，online 表示有 SSE 连接）
 - `event: rolls` → `data: [roll,...]`（连接初始）
 - `event: roll` → `data: roll`（新掷骰）
-- `event: chat` → `data: {history:true, messages:[...]}`（初始历史）或 `{message}`（新消息）；`chat-remove` → `{id}`；`chat-clear` → `{}`
+- `event: chat` → `data: {history:true, messages:[...]}`（初始历史）或 `{message}`（新消息）；`chat-remove` → `{id}`；`chat-clear` → `{}`。初始历史与新消息均按连接者可见范围过滤：GM 收全部，玩家只收普通消息与本人发出 / 发给本人的悄悄话（见下文悄悄话小节）
 - `event: stage` → `data: stagePublic`（见下）；初始连接与舞台变化时发送
 - `event: hero` → `data: {heroId, heroName, sheet|null}`（仅发给认领该英雄的玩家本人；换认领、英雄移出快照或 GM 更新角色卡时重发）
 - `event: requests` → `data: {history:true, requests:[...]}`（初始历史；玩家只含本人的近 20 条，GM 为全部）；`event: request` → `{request}`（新增、撤回、批准、拒绝、系统取消时推送给当事人与 GM）
@@ -109,16 +109,16 @@ EventSource 自带断线重连；服务端会发 keepalive 注释。玩家页只
 ### 冒险酒馆（第十轮补充，2026-12-17）
 
 - 存储：`room.chat` 按时间倒序，最多 `CHAT_MAX = 200` 条；关团即清空，不落盘。
-- 消息结构：`{id, time, kind, text, name, playerId, playerName, heroId?, heroName?, roll?}`；`kind` 为 `ic` / `ooc` / `gm` / `npc` / `system` / `roll`（`roll` 仅由服务端写入）。`name` 为显示名；`time` 为毫秒时间戳。
-- `GET /api/chat?code=CODE&token=PLAYER_OR_GM_TOKEN` → `{ok:true, messages:[...]}`（最新在前）。
+- 消息结构：`{id, time, kind, text, name, playerId, playerName, heroId?, heroName?, toPlayerId?, toPlayerName?, toHeroId?, toHeroName?, roll?}`；`kind` 为 `ic` / `ooc` / `gm` / `npc` / `system` / `roll` / `whisper`（`roll` 仅由服务端写入；`whisper` 见下节）。`name` 为显示名；`time` 为毫秒时间戳。
+- `GET /api/chat?code=CODE&token=PLAYER_OR_GM_TOKEN` → `{ok:true, messages:[...]}`（最新在前；按 token 过滤可见范围，GM 为全部）。
 - `POST /api/chat`：
-  - 玩家：`{token, kind:'ic'|'ooc', text}`；`ic` 必须已认领英雄（否则 409），显示英雄名 + 玩家名；`ooc` 显示玩家名。
-  - GM：`POST /api/chat?token=GM_TOKEN` `{kind:'gm'|'npc'|'system', text, name?}`；`npc` 必须给 1–40 字的名字；`gm` 无需名字。
+  - 玩家：`{token, kind:'ic'|'ooc', text}`；`ic` 必须已认领英雄（否则 409），显示英雄名 + 玩家名；`ooc` 显示玩家名。玩家也可以用 `kind:'whisper'`（`{token, kind:'whisper', text}`，只发给 GM，详见下节）。
+  - GM：`POST /api/chat?token=GM_TOKEN` `{kind:'gm'|'npc'|'system', text, name?}`；`npc` 必须给 1–40 字的名字；`gm` 无需名字。GM 也可以用 `kind:'whisper'` + `to`（玩家 id）发悄悄话。
   - 玩家不能发 `gm` / `npc` / `system` / `roll`，GM 不能发 `ic` / `ooc`（403）；`text` trim 后 1–2000 字（400）；`kind` 省略时默认：GM 为 `gm`、玩家有英雄为 `ic`、否则 `ooc`。
-  - 成功广播 `event: chat` → `{message}`，并返回 `{ok:true, message}`。
+  - 成功广播 `event: chat` → `{message}`（普通消息；悄悄话定向发送），并返回 `{ok:true, message}`。
 - `DELETE /api/chat?token=GM_TOKEN` → 清空并广播 `event: chat-clear` `{}`。
-- `DELETE /api/chat/<id>?token=GM_TOKEN` → 删除单条（404 若已不存在）并广播 `event: chat-remove` `{id}`。
-- SSE 初始事件在 `rolls` 后增加 `event: chat` → `{history:true, messages:[...]}`；新消息为 `event: chat` → `{message}`。
+- `DELETE /api/chat/<id>?token=GM_TOKEN` → 删除单条（404 若已不存在）；普通消息广播 `event: chat-remove` `{id}`，悄悄话只发给可见该消息的连接。
+- SSE 初始事件在 `rolls` 后增加 `event: chat` → `{history:true, messages:[...]}`；新消息为 `event: chat` → `{message}`。初始历史与后续 `chat` / `chat-remove` 事件都按连接者是否可见过滤。
 - `POST /api/roll` 成功后除 `roll` 外还会写入一条 `kind:'roll'` 的聊天消息（`name:'公开检定'`，`text` 为标题 — 结果，附完整 `roll` 对象）。
 - GM 发送 `npc` 对白时，若 `room.stage.activeNpc` 不同，会同步改为该 NPC 并广播 `stage`。
 
@@ -161,6 +161,17 @@ EventSource 自带断线重连；服务端会发 keepalive 注释。玩家页只
 - `POST /api/request/cancel` `{token, id}`：只能撤回本人且仍为 `pending` 的申请；不存在 404、已处理 409；成功后推送 `request`。
 - `POST /api/gm/request?token=GM_TOKEN` `{id, action:'approve'|'reject', note?}`：只处理 `pending` 申请（404 / 409）；批准前再次确认英雄仍在快照中且玩家仍认领该英雄（409）；`note` 最多 160 字，缺省为「GM 已确认。」/「GM 没有同意这次调整。」。**服务端只改申请状态，不改共享数值**；数值由 GM 本地规则引擎在批准后应用并走既有的 `/api/gm/state` 同步。
 - 待处理上限常量：`REQUEST_PENDING_PER_PLAYER = 3`、`REQUEST_PENDING_ROOM = 30`、`REQUEST_DELTA_MAX = 99`、`REQUEST_NOTE_MAX = 160`。
+
+### 酒馆悄悄话（第十四轮补充，2026-12-18）
+
+- 消息仍存于 `room.chat`（共享 200 条上限，关团清空），`kind` 为 `whisper`。GM 的 `GET /api/chat` 与 SSE 能看到全部消息；玩家只能看到普通消息与「本人发出或发给本人」的悄悄话；其他玩家的悄悄话不会出现在该玩家的 `GET /api/chat` 响应、SSE 初始 `chat` 历史或后续 `chat` 事件中。
+- `POST /api/chat` 的 `kind:'whisper'`：
+  - 玩家：`{token, kind:'whisper', text}`；服务端忽略客户端传来的 `to`，固定 `toPlayerId:'gm'`；记录发件人的 `playerId`、`playerName`、`heroId`、`heroName`，显示名 `name` 为英雄名或玩家名（未认领英雄时为玩家名）。
+  - GM：`POST /api/chat?token=GM_TOKEN` `{kind:'whisper', to: PLAYER_ID, text}`；`to` 必须是房间内存在的玩家（在线或暂时离线都可以，离开座位后不再存在），否则 400「请选择一位在线的玩家。」；记录 `toPlayerId`、`toPlayerName`、`toHeroId`、`toHeroName`，发件人固定为 GM。
+  - 文本限制与普通聊天相同（trim 后 1–2000 字）。成功后只向 GM 的 SSE 连接以及发件人、收件人玩家的 SSE 连接发送 `event: chat` → `{message}`（同一连接不重复），不广播给其他人；HTTP 响应仍为 `{ok:true, message}`。
+- 删除：`DELETE /api/chat/<id>` 仅 GM 可用；普通消息广播 `chat-remove`，悄悄话只向 GM 与发件人、收件人发送 `chat-remove` `{id}`。`DELETE /api/chat` 清空全部消息（含悄悄话）并广播 `chat-clear`。
+- 悄悄话不进入舞台气泡（`latestGmStageMessages` 只取 `ic` / `gm` / `npc`）、不触发当前 NPC 切换，也不影响公开检定；摘录 / 复制记录中会标出「悄悄话」与收件人。
+- 上限与校验沿用 `CHAT_MAX = 200`、`CHAT_TEXT_MAX = 2000` 与 `CHAT_KINDS`。
 
 ## 共享快照（`room.state`）结构
 

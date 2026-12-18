@@ -649,12 +649,14 @@
   }
 
   function effectiveChatMode() {
+    if (state.chatMode === 'whisper' && state.you) return 'whisper';
     return state.chatMode === 'ic' && canSpeakAsHero() ? 'ic' : 'ooc';
   }
 
   function setChatMode(mode) {
     if (mode === 'ic' && !canSpeakAsHero()) return;
-    state.chatMode = mode === 'ic' ? 'ic' : 'ooc';
+    if (mode === 'whisper' && !state.you) return;
+    state.chatMode = mode === 'ic' ? 'ic' : (mode === 'whisper' ? 'whisper' : 'ooc');
     updateChatCompose();
   }
 
@@ -675,12 +677,19 @@
     els.tavernModeIc.title = canIC ? '' : '先认领一位英雄，才能以角色身份发言';
     els.tavernModeOoc.classList.toggle('is-active', mode === 'ooc');
     els.tavernModeOoc.setAttribute('aria-pressed', String(mode === 'ooc'));
-    els.tavernAs.textContent = mode === 'ic'
-      ? '以「' + heroName + '」的身份发言'
-      : (canIC ? '以「' + playerName + '」的身份场外发言' : '还没有认领英雄 —— 只能场外发言');
-    els.tavernInput.placeholder = mode === 'ic'
-      ? '以' + heroName + '的身份说点什么……'
-      : '说点场外的话……';
+    if (els.tavernModeWhisper) {
+      els.tavernModeWhisper.classList.toggle('is-active', mode === 'whisper');
+      els.tavernModeWhisper.setAttribute('aria-pressed', String(mode === 'whisper'));
+      els.tavernModeWhisper.disabled = !state.you;
+    }
+    els.tavernAs.textContent = mode === 'whisper'
+      ? '悄悄话只有你和 GM 能看到。'
+      : (mode === 'ic'
+        ? '以「' + heroName + '」的身份发言'
+        : (canIC ? '以「' + playerName + '」的身份场外发言' : '还没有认领英雄 —— 只能场外发言'));
+    els.tavernInput.placeholder = mode === 'whisper'
+      ? '对 GM 说一句悄悄话……'
+      : (mode === 'ic' ? '以' + heroName + '的身份说点什么……' : '说点场外的话……');
     els.tavernSend.disabled = !state.joined || state.chatSending;
     els.tavernSend.textContent = state.chatSending ? '发送中…' : '发送';
     els.tavernForm.classList.toggle('is-sending', state.chatSending);
@@ -740,6 +749,7 @@
     const kind = String(message.kind || '');
     const who = kind === 'gm' ? 'GM'
       : kind === 'system' ? '系统'
+      : kind === 'whisper' ? (String(message.playerId) === 'gm' ? 'GM 的悄悄话' : '悄悄话')
       : (message.heroName || message.name || message.playerName || '某人');
     const text = String(message.text || '').replace(/\s+/g, ' ').slice(0, 200);
     els.tavernAnnounce.textContent = who + '：' + text;
@@ -920,6 +930,28 @@
       box.appendChild(meta);
       box.appendChild(h('p', 'tt-chat-text', str(m.text)));
       row.appendChild(box);
+      return row;
+    }
+    if (kind === 'whisper') {
+      const fromGm = String(m.playerId) === 'gm';
+      const name = fromGm ? 'GM' : (str(m.heroName) || str(m.playerName) || str(m.name) || '玩家');
+      const row = h('div', 'tt-chat-row is-whisper' + (mine ? ' is-me' : '') + freshCls);
+      const avatar = h('span', 'tt-chat-avatar is-whisper', fromGm ? 'GM' : firstChar(name));
+      avatar.setAttribute('aria-hidden', 'true');
+      row.appendChild(avatar);
+      const bubble = h('div', 'tt-chat-bubble is-whisper');
+      const meta = h('div', 'tt-chat-meta');
+      meta.appendChild(h('b', null, name));
+      meta.appendChild(h('span', 'tt-chat-role', '悄悄话'));
+      meta.appendChild(h('span', 'tt-chat-whisper-to', fromGm ? '→ 你' : '→ GM'));
+      if (!fromGm && str(m.playerName) && name !== str(m.playerName)) {
+        meta.appendChild(h('span', 'tt-chat-player', str(m.playerName)));
+      }
+      if (mine) meta.appendChild(h('span', 'tt-chat-you', '你'));
+      meta.appendChild(chatTimeEl(m));
+      bubble.appendChild(meta);
+      bubble.appendChild(h('p', 'tt-chat-text', str(m.text)));
+      row.appendChild(bubble);
       return row;
     }
     const name = str(m.heroName) || str(m.name) || '英雄';
@@ -3271,6 +3303,9 @@
     });
     els.tavernModeIc.addEventListener('click', function () { setChatMode('ic'); });
     els.tavernModeOoc.addEventListener('click', function () { setChatMode('ooc'); });
+    if (els.tavernModeWhisper) {
+      els.tavernModeWhisper.addEventListener('click', function () { setChatMode('whisper'); });
+    }
     els.tavernGoRoll.addEventListener('click', function () {
       setTableView('table');
       if (els.rollerPanel && typeof els.rollerPanel.scrollIntoView === 'function') {
@@ -3377,6 +3412,7 @@
       tavernAs: $('tavern-as'),
       tavernModeIc: $('tavern-mode-ic'),
       tavernModeOoc: $('tavern-mode-ooc'),
+      tavernModeWhisper: $('tavern-mode-whisper'),
       tavernInput: $('tavern-input'),
       tavernSend: $('tavern-send'),
       tavernPeople: $('tavern-people'),

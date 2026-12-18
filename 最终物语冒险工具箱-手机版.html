@@ -2002,7 +2002,7 @@ body.room-gm-locked { overflow: hidden; }
 .gm-tavern-list li::before { content: "✦"; position: absolute; left: 0; top: 1px; font-size: 9px; color: var(--gold); }
 
 .gm-stage { margin: 12px 26px 0; }
-.gm-stage .tt-stage-frame { height: clamp(150px, 20vh, 220px); border-radius: 16px; }
+.gm-stage .tt-stage-frame { height: clamp(140px, 18vh, 190px); border-radius: 16px; }
 .gm-stage .tt-stage-frame:not(.has-scene) { height: clamp(110px, 16vh, 150px); }
 .gm-stage .tt-stage-cast { padding: 0 14px; gap: clamp(4px, 2vw, 24px); }
 .gm-stage .tt-stage-actor { flex-basis: 24%; max-width: 180px; }
@@ -2356,6 +2356,32 @@ body.room-gm-locked { overflow: hidden; }
 .tt-chat-ooc .tt-chat-role { background: rgba(255, 253, 248, .08); color: #a9bbaf; }
 .tt-chat-ooc .tt-chat-time { color: #87968b; }
 .tt-chat-ooc .tt-chat-text { font-size: 12.5px; color: #c4d0c5; }
+
+.tt-chat-row.is-whisper { max-width: 88%; }
+.tt-chat-avatar.is-whisper {
+  background: radial-gradient(circle at 34% 28%, #544a7a, #262238);
+  border-color: rgba(214, 190, 255, .5);
+  color: #efe6ff;
+  font-size: 12px;
+}
+.tt-chat-bubble.is-whisper {
+  border: 1px dashed rgba(214, 190, 255, .42);
+  background: linear-gradient(150deg, rgba(52, 47, 82, .97), rgba(29, 31, 52, .97));
+  color: #f2ecff;
+  box-shadow: 0 10px 24px rgba(4, 6, 16, .3);
+}
+.tt-chat-row.is-me .tt-chat-bubble.is-whisper {
+  border-radius: 18px 18px 5px 18px;
+  background: linear-gradient(150deg, rgba(64, 56, 97, .98), rgba(35, 35, 60, .98));
+}
+.tt-chat-bubble.is-whisper .tt-chat-meta { color: #c2b8dd; }
+.tt-chat-bubble.is-whisper .tt-chat-meta b { color: #f5edff; }
+.tt-chat-bubble.is-whisper .tt-chat-role { background: rgba(232, 204, 150, .18); color: var(--gold-soft); }
+.tt-chat-bubble.is-whisper .tt-chat-player { color: #b8acd4; }
+.tt-chat-bubble.is-whisper .tt-chat-time { color: #a79cc4; }
+.tt-chat-bubble.is-whisper .tt-chat-text { color: #f2ecff; }
+.tt-chat-bubble.is-whisper .tt-chat-you { background: rgba(232, 204, 150, .16); color: var(--gold-soft); }
+.tt-chat-whisper-to { font-size: 11px; color: #d6c8f2; }
 
 .tt-chat-narration { min-width: 0; padding: 4px 0 4px 14px; border-left: 2px solid rgba(217, 189, 134, .55); }
 .tt-chat-narration .tt-chat-meta { margin-bottom: 5px; color: #aebfb3; }
@@ -11267,6 +11293,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     unread: 0,
     mode: 'gm',
     npcName: '',
+    whisperTo: '',
     draft: '',
     sending: false,
     error: '',
@@ -12098,7 +12125,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
 
   /* -------------------------------- tavern -------------------------------- */
 
-  var TAVERN_KINDS = ['ic', 'ooc', 'gm', 'npc', 'system', 'roll'];
+  var TAVERN_KINDS = ['ic', 'ooc', 'gm', 'npc', 'system', 'roll', 'whisper'];
 
   function escHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -12148,7 +12175,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
 
   function isUnreadKind(m) {
     var k = m && m.kind;
-    return k === 'ic' || k === 'ooc' || k === 'roll' || k === 'system';
+    return k === 'ic' || k === 'ooc' || k === 'roll' || k === 'system' || k === 'whisper';
   }
 
   function newestChatTime() {
@@ -12181,6 +12208,9 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       playerId: raw.playerId == null ? '' : String(raw.playerId),
       playerName: String(raw.playerName == null ? '' : raw.playerName),
       heroName: String(raw.heroName == null ? '' : raw.heroName),
+      toPlayerId: raw.toPlayerId == null ? '' : String(raw.toPlayerId),
+      toPlayerName: String(raw.toPlayerName == null ? '' : raw.toPlayerName),
+      toHeroName: String(raw.toHeroName == null ? '' : raw.toHeroName),
       time: Number(raw.time) || Date.now(),
       roll: raw.roll && typeof raw.roll === 'object' ? raw.roll : null
     };
@@ -12251,6 +12281,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (m.kind === 'ic') who = (m.name || '角色') + (m.playerName ? '（' + m.playerName + '）' : '');
     else if (m.kind === 'npc') who = 'NPC ' + (m.name || '');
     else if (m.kind === 'ooc') who = (m.playerName || m.name || '玩家') + ' 场外';
+    else if (m.kind === 'whisper') who = m.playerId === 'gm' ? 'GM 的悄悄话' : ((m.heroName || m.playerName || '玩家') + ' 的悄悄话');
     else if (m.kind === 'roll') who = '公开检定';
     else who = '系统消息';
     var text = (m.text || '').replace(/\s+/g, ' ');
@@ -12282,6 +12313,21 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (m.kind === 'ooc') {
       return '<div class="tt-chat-ooc">' +
           '<div class="tt-chat-meta"><b>' + escHtml(m.playerName || m.name || '玩家') + '</b><span class="tt-chat-role">场外</span>' + when + '</div>' +
+          '<div class="tt-chat-text">' + body + '</div>' +
+        '</div>';
+    }
+    if (m.kind === 'whisper') {
+      var fromGm = m.playerId === 'gm';
+      var sender = fromGm ? 'GM' : (m.heroName || m.playerName || m.name || '玩家');
+      var target = fromGm
+        ? (m.toPlayerName || '玩家') + (m.toHeroName ? '（' + m.toHeroName + '）' : '')
+        : 'GM';
+      return '<span class="tt-chat-avatar is-whisper" aria-hidden="true">' + escHtml(firstCharOf(sender)) + '</span>' +
+        '<div class="tt-chat-bubble is-whisper">' +
+          '<div class="tt-chat-meta"><b>' + escHtml(sender) + '</b><span class="tt-chat-role">悄悄话</span>' +
+            '<span class="tt-chat-whisper-to">→ ' + escHtml(target) + '</span>' +
+            (!fromGm && m.heroName && m.playerName && m.heroName !== m.playerName
+              ? '<span class="tt-chat-player">' + escHtml(m.playerName) + '</span>' : '') + when + '</div>' +
           '<div class="tt-chat-text">' + body + '</div>' +
         '</div>';
     }
@@ -12334,7 +12380,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     }
     var html = '';
     chat.messages.slice().reverse().forEach(function (m) {
-      html += '<div class="tt-chat-row is-' + escHtml(m.kind) + '">' + gmChatRowHtml(m) +
+      var rowClass = 'tt-chat-row is-' + escHtml(m.kind) + (m.kind === 'whisper' && m.playerId === 'gm' ? ' is-me' : '');
+      html += '<div class="' + rowClass + '">' + gmChatRowHtml(m) +
         '<button class="tt-chat-msg-delete" type="button" data-tavern-delete="' + escHtml(m.id) + '" ' +
           'aria-label="删除这条消息" title="删除这条消息">✕</button></div>';
     });
@@ -12352,6 +12399,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (!players.length) {
       tavern.people.innerHTML = '<div class="gm-tavern-empty">还没有玩家坐到桌边。<br>' +
         '把邀请链接发给朋友；他们加入并认领英雄后，这里会显示谁在扮演谁。</div>';
+      renderTavernWhisperOptions();
+      updateTavernCompose();
       return;
     }
     tavern.people.innerHTML = players.map(function (p) {
@@ -12361,6 +12410,39 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
         '<span class="gm-tavern-person-role">' + (p.heroName ? '扮演 ' + escHtml(p.heroName) : '旁观中') + '</span>' +
         '</div>';
     }).join('');
+    renderTavernWhisperOptions();
+    updateTavernCompose();
+  }
+
+  function renderTavernWhisperOptions() {
+    if (!tavern.whisperTo) return;
+    var players = (presence.players || []).filter(function (p) { return p && p.id; });
+    var sig = players.map(function (p) {
+      return p.id + '|' + (p.name || '') + '|' + (p.heroName || '') + '|' + (p.online ? '1' : '0');
+    }).join(';');
+    if (tavern.whisperSig !== sig) {
+      var html = '<option value="">选择玩家…</option>';
+      players.forEach(function (p) {
+        var label = (p.name || '未命名玩家') +
+          (p.heroName ? '（' + p.heroName + '）' : '（旁观）') +
+          (p.online ? '' : ' · 离线');
+        html += '<option value="' + escHtml(p.id) + '">' + escHtml(label) + '</option>';
+      });
+      tavern.whisperTo.innerHTML = html;
+      tavern.whisperSig = sig;
+      var still = players.some(function (p) { return String(p.id) === String(chat.whisperTo); });
+      if (!still) chat.whisperTo = '';
+      tavern.whisperTo.value = chat.whisperTo || '';
+    }
+    tavern.whisperTo.disabled = chat.sending || !players.length;
+  }
+
+  function whisperTargetPlayer() {
+    var list = presence.players || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i] && String(list[i].id) === String(chat.whisperTo)) return list[i];
+    }
+    return null;
   }
 
   function renderTavernNpcOptions() {
@@ -12379,20 +12461,35 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
 
   function updateTavernCompose() {
     if (!tavern.form) return;
+    renderTavernWhisperOptions();
     var npcMode = chat.mode === 'npc';
-    tavern.modeGm.classList.toggle('is-active', !npcMode);
-    tavern.modeGm.setAttribute('aria-pressed', npcMode ? 'false' : 'true');
+    var whisperMode = chat.mode === 'whisper';
+    var whisperTarget = whisperMode ? whisperTargetPlayer() : null;
+    tavern.modeGm.classList.toggle('is-active', !npcMode && !whisperMode);
+    tavern.modeGm.setAttribute('aria-pressed', npcMode || whisperMode ? 'false' : 'true');
     tavern.modeNpc.classList.toggle('is-active', npcMode);
     tavern.modeNpc.setAttribute('aria-pressed', npcMode ? 'true' : 'false');
+    tavern.modeWhisper.classList.toggle('is-active', whisperMode);
+    tavern.modeWhisper.setAttribute('aria-pressed', whisperMode ? 'true' : 'false');
+    tavern.modeWhisper.disabled = chat.sending || !(presence.players || []).length;
+    tavern.modeWhisper.title = (presence.players || []).length ? '只有 GM 和收件玩家能看到' : '桌边还没有玩家';
     tavern.npcField.hidden = !npcMode;
-    tavern.as.textContent = npcMode
-      ? '以 NPC 的名字说话；玩家会看到 NPC 的名字与暖色气泡。'
-      : '旁白会以「GM 旁白」出现在所有人的酒馆里。';
-    tavern.input.placeholder = npcMode ? '输入 NPC 说的话……' : '写下一段旁白……';
+    if (tavern.whisperField) tavern.whisperField.hidden = !whisperMode;
+    tavern.as.textContent = whisperMode
+      ? (whisperTarget
+        ? '悄悄话只有你和「' + whisperTarget.name + '」能看到。'
+        : '悄悄话只有 GM 和收件玩家能看到；请选择收件人。')
+      : (npcMode
+        ? '以 NPC 的名字说话；玩家会看到 NPC 的名字与暖色气泡。'
+        : '旁白会以「GM 旁白」出现在所有人的酒馆里。');
+    tavern.input.placeholder = whisperMode
+      ? (whisperTarget ? '写一句只有' + whisperTarget.name + '能看到的悄悄话……' : '先选择要悄悄话的玩家……')
+      : (npcMode ? '输入 NPC 说的话……' : '写下一段旁白……');
     var text = tavern.input.value.trim();
     var npcReady = !npcMode || tavern.npc.value.trim().length > 0;
-    tavern.send.disabled = chat.sending || !text || !npcReady;
-    tavern.send.textContent = chat.sending ? '发送中…' : '发出';
+    var whisperReady = !whisperMode || !!whisperTarget;
+    tavern.send.disabled = chat.sending || !text || !npcReady || !whisperReady;
+    tavern.send.textContent = chat.sending ? '发送中…' : (whisperMode ? '发出悄悄话' : '发出');
     tavern.clear.disabled = chat.sending || chat.messages.length === 0;
     tavern.copy.disabled = chat.sending || chat.messages.length === 0;
     tavern.error.hidden = !chat.error;
@@ -12400,13 +12497,25 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
   }
 
   function setTavernMode(mode) {
-    if (mode !== 'gm' && mode !== 'npc') return;
+    if (mode !== 'gm' && mode !== 'npc' && mode !== 'whisper') return;
     if (chat.sending) return;
+    if (mode === 'whisper' && !(presence.players || []).length) {
+      chat.error = '桌边还没有玩家，暂时不能悄悄话。';
+      updateTavernCompose();
+      return;
+    }
+    var log = tavern.log;
+    var wasNearBottom = false;
+    if (log && log.firstChild && log.scrollHeight > log.clientHeight + 4) {
+      wasNearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+    }
     chat.mode = mode;
     chat.error = '';
     updateTavernCompose();
+    if (wasNearBottom && log) log.scrollTop = log.scrollHeight;
     try {
       if (mode === 'npc' && !tavern.npc.value.trim()) tavern.npc.focus({ preventScroll: true });
+      else if (mode === 'whisper' && !whisperTargetPlayer()) tavern.whisperTo.focus({ preventScroll: true });
       else tavern.input.focus({ preventScroll: true });
     } catch (err) { /* ignore */ }
   }
@@ -12415,6 +12524,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (!tavern.form || chat.sending) return;
     var text = tavern.input.value.trim();
     var npcMode = chat.mode === 'npc';
+    var whisperMode = chat.mode === 'whisper';
     var npcName = npcMode ? tavern.npc.value.trim() : '';
     if (!text) {
       chat.error = '先写点要发出去的话。';
@@ -12428,11 +12538,18 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       try { tavern.npc.focus(); } catch (err) { /* ignore */ }
       return;
     }
+    if (whisperMode && !whisperTargetPlayer()) {
+      chat.error = '请先选择要悄悄话的玩家。';
+      updateTavernCompose();
+      try { tavern.whisperTo.focus(); } catch (err) { /* ignore */ }
+      return;
+    }
     chat.sending = true;
     chat.error = '';
     updateTavernCompose();
-    var payload = { kind: npcMode ? 'npc' : 'gm', text: text };
+    var payload = { kind: whisperMode ? 'whisper' : (npcMode ? 'npc' : 'gm'), text: text };
     if (npcMode) payload.name = npcName;
+    if (whisperMode) payload.to = chat.whisperTo;
     fetch(API_CHAT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -12458,7 +12575,14 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
 
   function deleteTavernMessage(id) {
     if (!id) return;
-    if (!window.confirm('删除这条记录？所有人的酒馆里都会同时删掉它。')) return;
+    var target = null;
+    for (var i = 0; i < chat.messages.length; i += 1) {
+      if (chat.messages[i].id === id) { target = chat.messages[i]; break; }
+    }
+    var confirmText = target && target.kind === 'whisper'
+      ? '删除这条悄悄话？它只会在 GM 和收件玩家的酒馆里消失。'
+      : '删除这条记录？所有人的酒馆里都会同时删掉它。';
+    if (!window.confirm(confirmText)) return;
     fetch('/api/chat/' + encodeURIComponent(id) + '?token=' + encodeURIComponent(gmToken), { method: 'DELETE' })
       .then(parseFetch).then(function (res) {
         if (!res.json || !res.json.ok) throw new Error(errorMessage(res, '删除失败'));
@@ -12501,6 +12625,14 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       else if (m.kind === 'ooc') who = (m.playerName || m.name || '玩家') + '（场外）';
       else if (m.kind === 'gm') who = 'GM 旁白';
       else if (m.kind === 'roll') who = '公开检定';
+      else if (m.kind === 'whisper') {
+        var fromGm = m.playerId === 'gm';
+        var from = fromGm
+          ? 'GM'
+          : (m.heroName || m.playerName || m.name || '玩家') + (m.playerName && m.heroName && m.heroName !== m.playerName ? '（' + m.playerName + '）' : '');
+        var to = fromGm ? (m.toPlayerName || '玩家') : 'GM';
+        who = '悄悄话 ' + from + ' → ' + to;
+      }
       else who = m.name || '系统';
       var text = m.text || '';
       if (m.kind === 'roll' && m.roll) {
@@ -13231,11 +13363,16 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
             '<div class="tt-tavern-modes" role="group" aria-label="发言身份">',
               '<button class="tt-tavern-mode is-active" id="gm-tavern-mode-gm" type="button" aria-pressed="true">GM 旁白</button>',
               '<button class="tt-tavern-mode" id="gm-tavern-mode-npc" type="button" aria-pressed="false">以 NPC 发言</button>',
+              '<button class="tt-tavern-mode" id="gm-tavern-mode-whisper" type="button" aria-pressed="false" title="只有 GM 和收件玩家能看到">悄悄话</button>',
             '</div>',
             '<div class="tavern-npc-field" id="gm-tavern-npc-field" hidden>',
               '<label class="tavern-field-label" for="gm-tavern-npc">NPC 名称</label>',
               '<input class="tavern-name-input" id="gm-tavern-npc" type="text" maxlength="40" list="gm-tavern-npc-list" placeholder="例如：酒保老葛" autocomplete="off">',
               '<datalist id="gm-tavern-npc-list"></datalist>',
+            '</div>',
+            '<div class="tavern-npc-field" id="gm-tavern-whisper-field" hidden>',
+              '<label class="tavern-field-label" for="gm-tavern-whisper-to">悄悄话对象</label>',
+              '<select class="tavern-name-input" id="gm-tavern-whisper-to"></select>',
             '</div>',
             '<label class="tt-tavern-as" id="gm-tavern-as" for="gm-tavern-input">旁白会以「GM 旁白」出现在所有人的酒馆里。</label>',
             '<textarea class="tt-tavern-input" id="gm-tavern-input" rows="2" maxlength="2000" placeholder="写下一段旁白……"></textarea>',
@@ -13264,6 +13401,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
               '<li><b>GM 旁白</b> 用衬线正文横贯整张酒馆，适合场景、结果与气氛描写。</li>',
               '<li><b>NPC 对白</b> 会带上 NPC 名字和暖色气泡；名字可以从战役 NPC 里选，也可以直接新写。</li>',
               '<li>玩家的<b>角色台词</b>与<b>场外讨论</b>分开显示；公开检定会自动落进酒馆，形成共同记录。</li>',
+              '<li><b>悄悄话</b>只出现在 GM 与指定玩家的酒馆里；其他玩家收不到，也不会进入舞台气泡。</li>',
               '<li>记录只保存在本次开团的内存中，关闭房间服务即消失。需要留存时点上面的「复制记录」。</li>',
             '</ul>',
           '</section>',
@@ -13366,7 +13504,10 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     tavern.send = byId('gm-tavern-send');
     tavern.modeGm = byId('gm-tavern-mode-gm');
     tavern.modeNpc = byId('gm-tavern-mode-npc');
+    tavern.modeWhisper = byId('gm-tavern-mode-whisper');
     tavern.npcField = byId('gm-tavern-npc-field');
+    tavern.whisperField = byId('gm-tavern-whisper-field');
+    tavern.whisperTo = byId('gm-tavern-whisper-to');
     tavern.npc = byId('gm-tavern-npc');
     tavern.npcList = byId('gm-tavern-npc-list');
     tavern.as = byId('gm-tavern-as');
@@ -13423,7 +13564,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     tavern.stageLightboxTitle = byId('gm-stage-lightbox-title');
     tavern.stageLightboxText = byId('gm-stage-lightbox-text');
 
-    if (chat.mode !== 'npc') chat.mode = 'gm';
+    if (chat.mode !== 'npc' && chat.mode !== 'whisper') chat.mode = 'gm';
     tavern.input.value = chat.draft || '';
     tavern.npc.value = chat.npcName || '';
     renderTavernNpcOptions();
@@ -13433,6 +13574,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     updateTavernCompose();
     renderGmStage();
     renderGmStageForm();
+    renderTavernChat(true);
 
     tavern.form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -13451,6 +13593,12 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     });
     tavern.modeGm.addEventListener('click', function () { setTavernMode('gm'); });
     tavern.modeNpc.addEventListener('click', function () { setTavernMode('npc'); });
+    tavern.modeWhisper.addEventListener('click', function () { setTavernMode('whisper'); });
+    tavern.whisperTo.addEventListener('change', function () {
+      chat.whisperTo = tavern.whisperTo.value || '';
+      if (chat.error) chat.error = '';
+      updateTavernCompose();
+    });
     tavern.npc.addEventListener('input', function () {
       chat.npcName = tavern.npc.value;
       if (chat.error) chat.error = '';

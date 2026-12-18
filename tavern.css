@@ -257,6 +257,32 @@
 .tt-chat-ooc .tt-chat-time { color: #87968b; }
 .tt-chat-ooc .tt-chat-text { font-size: 12.5px; color: #c4d0c5; }
 
+.tt-chat-row.is-whisper { max-width: 88%; }
+.tt-chat-avatar.is-whisper {
+  background: radial-gradient(circle at 34% 28%, #544a7a, #262238);
+  border-color: rgba(214, 190, 255, .5);
+  color: #efe6ff;
+  font-size: 12px;
+}
+.tt-chat-bubble.is-whisper {
+  border: 1px dashed rgba(214, 190, 255, .42);
+  background: linear-gradient(150deg, rgba(52, 47, 82, .97), rgba(29, 31, 52, .97));
+  color: #f2ecff;
+  box-shadow: 0 10px 24px rgba(4, 6, 16, .3);
+}
+.tt-chat-row.is-me .tt-chat-bubble.is-whisper {
+  border-radius: 18px 18px 5px 18px;
+  background: linear-gradient(150deg, rgba(64, 56, 97, .98), rgba(35, 35, 60, .98));
+}
+.tt-chat-bubble.is-whisper .tt-chat-meta { color: #c2b8dd; }
+.tt-chat-bubble.is-whisper .tt-chat-meta b { color: #f5edff; }
+.tt-chat-bubble.is-whisper .tt-chat-role { background: rgba(232, 204, 150, .18); color: var(--gold-soft); }
+.tt-chat-bubble.is-whisper .tt-chat-player { color: #b8acd4; }
+.tt-chat-bubble.is-whisper .tt-chat-time { color: #a79cc4; }
+.tt-chat-bubble.is-whisper .tt-chat-text { color: #f2ecff; }
+.tt-chat-bubble.is-whisper .tt-chat-you { background: rgba(232, 204, 150, .16); color: var(--gold-soft); }
+.tt-chat-whisper-to { font-size: 11px; color: #d6c8f2; }
+
 .tt-chat-narration { min-width: 0; padding: 4px 0 4px 14px; border-left: 2px solid rgba(217, 189, 134, .55); }
 .tt-chat-narration .tt-chat-meta { margin-bottom: 5px; color: #aebfb3; }
 .tt-chat-narration .tt-chat-meta b { font-size: 11.5px; letter-spacing: .1em; color: var(--gold-soft); }

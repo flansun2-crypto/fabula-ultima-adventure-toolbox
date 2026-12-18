@@ -29,7 +29,7 @@ const MAX_ROLLS = 60;
 const CHAT_MAX = 200;
 const CHAT_TEXT_MAX = 2000;
 const CHAT_NPC_NAME_MAX = 40;
-const CHAT_KINDS = ['ic', 'ooc', 'gm', 'npc', 'system'];
+const CHAT_KINDS = ['ic', 'ooc', 'gm', 'npc', 'system', 'whisper'];
 const REQUEST_FIELDS = ['hp', 'mp', 'ip', 'fp'];
 const REQUEST_NOTE_MAX = 160;
 const REQUEST_DELTA_MAX = 99;
@@ -183,6 +183,16 @@ function cleanChatText(v) {
 
 function chatTextLength(text) { return Array.from(text).length; }
 
+function chatVisibleTo(message, player) {
+  if (!message || message.kind !== 'whisper') return true;
+  if (!player) return true;
+  return message.playerId === player.id || message.toPlayerId === player.id;
+}
+
+function chatMessagesFor(player) {
+  return room.chat.filter(function (m) { return chatVisibleTo(m, player); }).slice(0, CHAT_MAX);
+}
+
 function pushChatMessage(message) {
   const msg = Object.assign({
     id: 'msg-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
@@ -190,12 +200,13 @@ function pushChatMessage(message) {
   }, message);
   room.chat.unshift(msg);
   if (room.chat.length > CHAT_MAX) room.chat.length = CHAT_MAX;
-  broadcast('chat', { message: msg });
+  if (msg.kind === 'whisper') sendChatToWhisperAudience(msg, 'chat', { message: msg });
+  else broadcast('chat', { message: msg });
   return msg;
 }
 
-function chatHistoryPayload() {
-  return { history: true, messages: room.chat.slice(0, CHAT_MAX) };
+function chatHistoryPayload(player) {
+  return { history: true, messages: chatMessagesFor(player || null) };
 }
 
 function findPlayerById(id) {
@@ -248,6 +259,23 @@ function sendToPlayer(player, event, data) {
   if (!player) return;
   (player.streams || new Set()).forEach(function (res) {
     try { sseHead(res, event, data); } catch (err) { /* closed stream */ }
+  });
+}
+
+function sendChatToWhisperAudience(message, event, payload) {
+  room.gmStreams.forEach(function (res) {
+    try { sseHead(res, event, payload); } catch (err) { /* closed stream */ }
+  });
+  const seen = new Set();
+  [message.playerId, message.toPlayerId].forEach(function (pid) {
+    if (!pid || pid === 'gm') return;
+    const player = findPlayerById(pid);
+    if (!player) return;
+    player.streams.forEach(function (res) {
+      if (seen.has(res)) return;
+      seen.add(res);
+      try { sseHead(res, event, payload); } catch (err) { /* closed stream */ }
+    });
   });
 }
 
@@ -622,7 +650,7 @@ function handleEvents(req, res, u) {
   sseHead(res, 'state', room.state);
   sseHead(res, 'presence', presencePayload());
   sseHead(res, 'rolls', room.rolls.slice(0, MAX_ROLLS));
-  sseHead(res, 'chat', chatHistoryPayload());
+  sseHead(res, 'chat', chatHistoryPayload(isGM ? null : player));
   sseHead(res, 'stage', stagePublic());
   if (isGM) {
     sseHead(res, 'requests', { history: true, requests: requestsForGm() });
@@ -754,8 +782,9 @@ async function handleApi(req, res, u) {
     if (method === 'GET') {
       checkRoomOrThrow(u.searchParams.get('code'));
       const token = String(u.searchParams.get('token') || '');
-      if (token !== room.gmToken) requirePlayer(token);
-      sendJson(res, 200, { ok: true, messages: room.chat.slice(0, CHAT_MAX) });
+      let viewer = null;
+      if (token !== room.gmToken) viewer = requirePlayer(token);
+      sendJson(res, 200, { ok: true, messages: chatMessagesFor(viewer) });
       return;
     }
     if (method === 'POST') {
@@ -768,7 +797,9 @@ async function handleApi(req, res, u) {
       if (!kind) kind = isGM ? 'gm' : (player.heroId ? 'ic' : 'ooc');
       if (CHAT_KINDS.indexOf(kind) === -1) throw new HttpError(400, '发言类型不正确。');
       if (isGM && (kind === 'ic' || kind === 'ooc')) throw new HttpError(403, 'GM 不能以玩家身份发言。');
-      if (!isGM && kind !== 'ic' && kind !== 'ooc') throw new HttpError(403, '只有 GM 才能发出这种消息。');
+      if (!isGM && kind !== 'ic' && kind !== 'ooc' && kind !== 'whisper') {
+        throw new HttpError(403, '只有 GM 才能发出这种消息。');
+      }
       const text = cleanChatText(body.text);
       if (!text) throw new HttpError(400, '发言内容不能为空。');
       if (chatTextLength(text) > CHAT_TEXT_MAX) {
@@ -797,6 +828,27 @@ async function handleApi(req, res, u) {
         msg.name = npcName;
       } else if (kind === 'system') {
         msg.name = '系统';
+      } else if (kind === 'whisper') {
+        msg.kind = 'whisper';
+        if (isGM) {
+          const target = findPlayerById(String(body.to == null ? '' : body.to));
+          if (!target) throw new HttpError(400, '请选择一位在线的玩家。');
+          msg.playerId = 'gm';
+          msg.playerName = 'GM';
+          msg.name = 'GM';
+          msg.toPlayerId = target.id;
+          msg.toPlayerName = target.name;
+          msg.toHeroId = target.heroId || null;
+          msg.toHeroName = target.heroName || null;
+        } else {
+          msg.playerId = player.id;
+          msg.playerName = player.name;
+          msg.name = player.heroName || player.name;
+          msg.heroId = player.heroId || null;
+          msg.heroName = player.heroName || null;
+          msg.toPlayerId = 'gm';
+          msg.toPlayerName = 'GM';
+        }
       }
       const message = pushChatMessage(msg);
       if (kind === 'npc' && room.stage.activeNpc !== msg.name) {
@@ -822,10 +874,11 @@ async function handleApi(req, res, u) {
     if (method !== 'DELETE') throw new HttpError(405, '请求方法不支持。');
     requireGM(u.searchParams.get('token'));
     const id = chatDelete[1];
-    const before = room.chat.length;
+    const target = room.chat.find(function (m) { return m.id === id; });
+    if (!target) throw new HttpError(404, '这条消息已经不在了。');
     room.chat = room.chat.filter(function (m) { return m.id !== id; });
-    if (room.chat.length === before) throw new HttpError(404, '这条消息已经不在了。');
-    broadcast('chat-remove', { id: id });
+    if (target.kind === 'whisper') sendChatToWhisperAudience(target, 'chat-remove', { id: id });
+    else broadcast('chat-remove', { id: id });
     sendJson(res, 200, { ok: true, id: id });
     return;
   }

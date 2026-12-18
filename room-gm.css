@@ -498,7 +498,7 @@ body.room-gm-locked { overflow: hidden; }
 .gm-tavern-list li::before { content: "✦"; position: absolute; left: 0; top: 1px; font-size: 9px; color: var(--gold); }
 
 .gm-stage { margin: 12px 26px 0; }
-.gm-stage .tt-stage-frame { height: clamp(150px, 20vh, 220px); border-radius: 16px; }
+.gm-stage .tt-stage-frame { height: clamp(140px, 18vh, 190px); border-radius: 16px; }
 .gm-stage .tt-stage-frame:not(.has-scene) { height: clamp(110px, 16vh, 150px); }
 .gm-stage .tt-stage-cast { padding: 0 14px; gap: clamp(4px, 2vw, 24px); }
 .gm-stage .tt-stage-actor { flex-basis: 24%; max-width: 180px; }
