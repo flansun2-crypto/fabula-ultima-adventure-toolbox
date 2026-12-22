@@ -127,6 +127,22 @@ test('大失败是双1，自动失败并覆盖难度', function () {
   eq(r.success, false);
   eq(r.outcome, 'fumble');
 });
+test('自由检定不设 DL：只出总计，不判成败；大成功与大失败照常', function () {
+  const r = FU.rollCheck({ dice: [8, 10], fixedDice: [7, 4], mod: 2, dl: 30, free: true });
+  eq(r.free, true);
+  eq(r.dl, null);
+  eq(r.total, 13);
+  eq(r.success, null);
+  eq(r.outcome, 'free');
+  const crit = FU.rollCheck({ dice: [8, 10], fixedDice: [6, 6], dl: 30, free: true });
+  eq(crit.crit, true);
+  eq(crit.success, true);
+  eq(crit.outcome, 'crit');
+  const fumble = FU.rollCheck({ dice: [8, 8], fixedDice: [1, 1], mod: 99, dl: 2, free: true });
+  eq(fumble.fumble, true);
+  eq(fumble.success, false);
+  eq(fumble.outcome, 'fumble');
+});
 test('骰面夹取与 rng', function () {
   const r = FU.rollCheck({ dice: [6, 12], fixedDice: [99, 99], dl: 20 });
   eq(r.a, 6);

@@ -253,13 +253,14 @@
                   </div>
                 </div>
                 <div class="tt-field">
-                  <label for="roll-dl"><span>难度 DL</span><small>1–40</small></label>
+                  <label for="roll-dl"><span>难度 DL</span><small>1–40，或选「自由」</small></label>
                   <div class="tt-dl-row">
                     <div class="tt-dl-quick" role="group" aria-label="常用难度">
                       <button class="tt-dl-btn" type="button" data-dl="7">7</button>
                       <button class="tt-dl-btn" type="button" data-dl="10">10</button>
                       <button class="tt-dl-btn" type="button" data-dl="13">13</button>
                       <button class="tt-dl-btn" type="button" data-dl="16">16</button>
+                      <button class="tt-dl-btn tt-dl-btn-free" type="button" id="roll-dl-free" aria-pressed="false">自由</button>
                     </div>
                     <input class="tt-input tt-dl-input" id="roll-dl" name="dl" type="number" inputmode="numeric" min="1" max="40" step="1" value="10" aria-label="自定义难度 DL">
                   </div>
@@ -276,7 +277,7 @@
                 <p class="tt-error" id="roll-error" role="alert" hidden></p>
                 <button class="tt-btn tt-btn-primary tt-btn-lg tt-btn-block" id="roll-submit" type="submit">掷骰检定</button>
               </form>
-              <p class="tt-roller-note">攻击、伤害与资源变动由 GM 在控制台结算；这里只掷普通双属性检定。</p>
+              <p class="tt-roller-note">攻击、伤害与资源变动由 GM 在控制台结算；这里只掷普通双属性检定——设 DL 判定成败，或选「自由」不设难度。</p>
             </section>
 
             <section class="tt-latest is-empty" id="latest-panel" aria-live="polite" aria-atomic="true" aria-label="最近结果">

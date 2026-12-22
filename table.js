@@ -55,6 +55,7 @@
     snapshot: null, players: [], gmKnown: false, gmOnline: false,
     rolls: [], es: null, conn: 'idle', missing: false, removed: false,
     loading: false, joining: false, claiming: false, rolling: false,
+    rollFree: false, rollDlMemo: 10,
     gateOffline: false, gateError: '', gateNotice: '', gateFocused: false,
     latest: null, latestFresh: false, newRollIds: new Set(),
     recheckTimer: null, claimError: '',
@@ -2226,6 +2227,8 @@
     state.joining = false;
     state.rolling = false;
     state.claiming = false;
+    state.rollFree = false;
+    state.rollDlMemo = 10;
     clearToken();
     state.token = null;
     closeEvents();
@@ -2923,6 +2926,9 @@
     const fields = els.rollForm.querySelectorAll('select, input');
     for (const field of fields) field.disabled = !enabled;
     for (const button of els.rollDlButtons) button.disabled = !enabled;
+    els.rollFree.disabled = !enabled;
+    els.rollDl.disabled = !enabled || state.rollFree === true;
+    els.rollDl.placeholder = state.rollFree === true ? '不设 DL' : '';
     els.rollModDec.disabled = !enabled;
     els.rollModInc.disabled = !enabled;
     els.rollSubmit.disabled = !enabled || busy;
@@ -2950,14 +2956,15 @@
     if (!ATTR_MAP[a] || dieOf(hero.attrs[a]) == null || !ATTR_MAP[b] || dieOf(hero.attrs[b]) == null) return;
     const dl = parseStrictInt(els.rollDl.value);
     const mod = parseStrictInt(els.rollMod.value);
-    add(preview, h('b', null, str(hero.name) || '英雄'), ' · ' + ATTR_MAP[a].name + ' d' + dieOf(hero.attrs[a]) + ' + ' + ATTR_MAP[b].name + ' d' + dieOf(hero.attrs[b]) + ' · DL ' + (dl == null ? '—' : String(dl)) + ' · 修正 ' + (mod == null ? '—' : (mod >= 0 ? '+' + mod : String(mod))));
+    add(preview, h('b', null, str(hero.name) || '英雄'), ' · ' + ATTR_MAP[a].name + ' d' + dieOf(hero.attrs[a]) + ' + ' + ATTR_MAP[b].name + ' d' + dieOf(hero.attrs[b]) + ' · ' + (state.rollFree ? '自由检定（不设 DL）' : 'DL ' + (dl == null ? '—' : String(dl))) + ' · 修正 ' + (mod == null ? '—' : (mod >= 0 ? '+' + mod : String(mod))));
     if (a === b) add(preview, '（两项属性相同）');
   }
 
   function syncDlButtons() {
     const dl = parseStrictInt(els.rollDl.value);
+    els.rollFree.setAttribute('aria-pressed', String(state.rollFree === true));
     for (const button of els.rollDlButtons) {
-      button.setAttribute('aria-pressed', String(dl != null && String(dl) === button.dataset.dl));
+      button.setAttribute('aria-pressed', String(state.rollFree !== true && dl != null && String(dl) === button.dataset.dl));
     }
   }
 
@@ -3011,11 +3018,15 @@
       els.rollAttrA.focus();
       return;
     }
-    const dl = parseStrictInt(els.rollDl.value);
-    if (dl == null || dl < 1 || dl > 40) {
-      showRollError('难度 DL 需要是 1–40 的整数。');
-      els.rollDl.focus();
-      return;
+    const free = state.rollFree === true;
+    let dl = null;
+    if (!free) {
+      dl = parseStrictInt(els.rollDl.value);
+      if (dl == null || dl < 1 || dl > 40) {
+        showRollError('难度 DL 需要是 1–40 的整数；不设难度请点「自由」。');
+        els.rollDl.focus();
+        return;
+      }
     }
     const mod = parseStrictInt(els.rollMod.value);
     if (mod == null || mod < -20 || mod > 30) {
@@ -3027,7 +3038,9 @@
     refreshRoller();
     let res;
     try {
-      res = await fetchJSON('/api/roll', { method: 'POST', body: { token: state.token, heroId: String(hero.id), attrA: attrA, attrB: attrB, mod: mod, dl: dl } });
+      const rollBody = { token: state.token, heroId: String(hero.id), attrA: attrA, attrB: attrB, mod: mod, free: free };
+      if (!free) rollBody.dl = dl;
+      res = await fetchJSON('/api/roll', { method: 'POST', body: rollBody });
     } catch (err) {
       state.rolling = false;
       refreshRoller();
@@ -3255,16 +3268,28 @@
     });
     els.rollAttrA.addEventListener('change', function () { clearRollError(); updateRollPreview(); });
     els.rollAttrB.addEventListener('change', function () { clearRollError(); updateRollPreview(); });
-    els.rollDl.addEventListener('input', function () { clearRollError(); syncDlButtons(); updateRollPreview(); });
+    els.rollDl.addEventListener('input', function () { clearRollError(); state.rollFree = false; syncDlButtons(); updateRollPreview(); });
     els.rollMod.addEventListener('input', function () { clearRollError(); updateRollPreview(); });
     els.rollModDec.addEventListener('click', function () { stepMod(-1); });
     els.rollModInc.addEventListener('click', function () { stepMod(1); });
+    els.rollFree.addEventListener('click', function () {
+      if (state.rollFree) {
+        state.rollFree = false;
+        els.rollDl.value = String(state.rollDlMemo || 10);
+      } else {
+        state.rollDlMemo = parseStrictInt(els.rollDl.value) || 10;
+        state.rollFree = true;
+        els.rollDl.value = '';
+      }
+      clearRollError();
+      refreshRoller();
+    });
     for (const button of els.rollDlButtons) {
       button.addEventListener('click', function () {
+        state.rollFree = false;
         els.rollDl.value = button.dataset.dl;
         clearRollError();
-        syncDlButtons();
-        updateRollPreview();
+        refreshRoller();
       });
     }
     els.tabTable.addEventListener('click', function () { setTableView('table'); });
@@ -3389,13 +3414,14 @@
       rollAttrA: $('roll-attr-a'),
       rollAttrB: $('roll-attr-b'),
       rollDl: $('roll-dl'),
+      rollFree: $('roll-dl-free'),
       rollMod: $('roll-mod'),
       rollModDec: $('roll-mod-dec'),
       rollModInc: $('roll-mod-inc'),
       rollPreview: $('roll-preview'),
       rollError: $('roll-error'),
       rollSubmit: $('roll-submit'),
-      rollDlButtons: Array.from(document.querySelectorAll('.tt-dl-btn')),
+      rollDlButtons: Array.from(document.querySelectorAll('.tt-dl-btn[data-dl]')),
       latestPanel: $('latest-panel'),
       latestBody: $('latest-body'),
       feedCount: $('feed-count'),

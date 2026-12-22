@@ -965,6 +965,7 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
 .result-pill.is-failure { background: rgba(176, 79, 63, .28); border-color: rgba(222, 137, 121, .35); color: #f8dcd4; }
 .result-pill.is-crit { background: rgba(217, 189, 134, .22); border-color: rgba(217, 189, 134, .55); color: #f8e8c6; }
 .result-pill.is-fumble { background: rgba(165, 66, 54, .34); border-color: rgba(217, 131, 116, .42); color: #fbded7; }
+.result-pill.is-free { background: rgba(217, 189, 134, .16); border-color: rgba(217, 189, 134, .42); color: #f3e4c6; }
 .dice-form { margin-top: 4px; }
 .dice-mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px; background: rgba(247, 241, 229, .72); }
 .dice-mode-row > .field-label { margin: 0; white-space: nowrap; }
@@ -982,6 +983,8 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
 .dl-chip b { color: var(--forest-ink); font-weight: 700; margin-right: 2px; }
 .dl-chip:hover { border-color: var(--gold); background: var(--paper-strong); }
 .dl-chip.active { background: var(--gold-pale); border-color: var(--gold); color: var(--gold-deep); }
+.dl-chip-free { margin-left: 4px; }
+.dl-chip:disabled { opacity: .55; cursor: not-allowed; }
 .roll-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .roll-hint { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 .attack-preview { margin-top: 12px; padding: 13px 14px; border-radius: 14px; background: var(--paper-soft); border: 1px solid var(--line); }

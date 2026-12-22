@@ -508,17 +508,18 @@
         b = rollDie(sidesB, o.rng);
       }
       const mod = toInt(o.mod, 0);
-      const dl = Number.isFinite(Number(o.dl)) ? Number(o.dl) : 10;
+      const free = o.free === true;
+      const dl = free ? null : (Number.isFinite(Number(o.dl)) ? Number(o.dl) : 10);
       const total = a + b + mod;
       const crit = a === b && a >= 6;
       const fumble = a === 1 && b === 1;
-      const success = crit ? true : (fumble ? false : total >= dl);
-      const outcome = crit ? 'crit' : (fumble ? 'fumble' : (success ? 'success' : 'failure'));
+      const success = crit ? true : (fumble ? false : (free ? null : total >= dl));
+      const outcome = crit ? 'crit' : (fumble ? 'fumble' : (free ? 'free' : (success ? 'success' : 'failure')));
       return {
         dice: [sidesA, sidesB],
         a: a, b: b, mod: mod, dl: dl, total: total,
         hr: Math.max(a, b),
-        crit: crit, fumble: fumble, success: success, outcome: outcome
+        free: free, crit: crit, fumble: fumble, success: success, outcome: outcome
       };
     }
 

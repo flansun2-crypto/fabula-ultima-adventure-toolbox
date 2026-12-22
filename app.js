@@ -112,6 +112,7 @@
       mod: 0,
       dl: 10,
       customDl: '',
+      free: false,
       result: null,
       fresh: false,
       rollToken: 0,
@@ -3087,18 +3088,19 @@
   }
 
   function diceOutcomeLabel(outcome) {
-    var map = { crit: '大成功', fumble: '大失败', success: '成功', failure: '失败' };
+    var map = { crit: '大成功', fumble: '大失败', success: '成功', failure: '失败', free: '自由检定' };
     return map[outcome] || '结果';
   }
 
   function diceOutcomePill(outcome) {
-    var map = { crit: 'is-crit', fumble: 'is-fumble', success: 'is-success', failure: 'is-failure' };
+    var map = { crit: 'is-crit', fumble: 'is-fumble', success: 'is-success', failure: 'is-failure', free: 'is-free' };
     return 'result-pill ' + (map[outcome] || '');
   }
 
   function diceOutcomeTone(outcome) {
     if (outcome === 'crit') return 'crit';
     if (outcome === 'fumble') return 'fumble';
+    if (outcome === 'free') return 'info';
     return outcome === 'success' ? 'success' : 'fail';
   }
 
@@ -3124,6 +3126,7 @@
     d.mod = diceInt(d.mod, 0);
     d.dl = Math.max(0, diceInt(d.dl, 10));
     if (d.customDl == null) d.customDl = '';
+    d.free = d.free === true;
     if (!DICE_AFFINITIES.some(function (x) { return x.id === a.affinity; })) a.affinity = 'normal';
     var hero = a.heroId ? heroById(a.heroId) : null;
     if (hero) {
@@ -3228,19 +3231,23 @@
         ? esc(r.heroName || '') + ' · ' + esc(r.labelA || '') + ' + ' + esc(r.labelB || '')
         : '手动骰面 · d' + r.dice[0] + ' + d' + r.dice[1];
     var note = r.outcome === 'crit'
-      ? '大成功：检定自动成功，并且可以使用一个机会。'
+      ? (r.free ? '大成功：两骰同点且结果不低于 6，可以使用一个机会。' : '大成功：检定自动成功，并且可以使用一个机会。')
       : r.outcome === 'fumble'
         ? '大失败：检定自动失败；敌方可能获得一个机会。'
-        : r.outcome === 'success'
-          ? '总计达到 DL，检定成功。'
-          : '总计低于 DL，检定失败。';
+        : r.outcome === 'free'
+          ? '自由检定不设 DL：只看两枚骰子加修正值的总计，成败由 GM 与剧情决定。'
+          : r.outcome === 'success'
+            ? '总计达到 DL，检定成功。'
+            : '总计低于 DL，检定失败。';
     var rolling = d.fresh ? ' rolling' : '';
     var dieA = '<span class="die' + (r.crit ? ' is-crit' : r.fumble ? ' is-fumble' : '') + rolling + '"><span class="die-face">' + r.a + '</span><span class="die-sides">d' + r.dice[0] + '</span></span>';
     var dieB = '<span class="die' + (r.crit ? ' is-crit' : r.fumble ? ' is-fumble' : '') + rolling + '"><span class="die-face">' + r.b + '</span><span class="die-sides">d' + r.dice[1] + '</span></span>';
+    var dlHead = r.free ? '自由检定' : 'DL ' + r.dl;
+    var dlTotal = r.free ? '不设 DL' : '对 DL ' + r.dl;
     return '<div class="dice-stage">' +
-      '<div class="stage-head"><span class="stage-label">检定结果 · DL ' + r.dl + '</span><span class="stage-hero">' + head + '</span></div>' +
+      '<div class="stage-head"><span class="stage-label">检定结果 · ' + dlHead + '</span><span class="stage-hero">' + head + '</span></div>' +
       '<div class="stage-dice">' + dieA + '<span class="die-sep">+</span>' + dieB +
-        '<div class="stage-result"><div class="stage-total">' + r.total + ' <small>对 DL ' + r.dl + '</small></div><div class="stage-sum">' + esc(diceFormula(r)) + '</div></div>' +
+        '<div class="stage-result"><div class="stage-total">' + r.total + ' <small>' + dlTotal + '</small></div><div class="stage-sum">' + esc(diceFormula(r)) + '</div></div>' +
       '</div>' +
       '<div class="stage-meta"><span class="' + diceOutcomePill(r.outcome) + '">' + diceOutcomeLabel(r.outcome) + '</span>' + diceFpNoteHTML(r) + '</div>' +
       '<div class="stage-note">' + note + '</div>' +
@@ -3288,23 +3295,25 @@
           '<select class="select" id="dice-manual-b" data-change="dice-manual-b">' + diceSideOptionsHTML(d.manualB) + '</select></div>';
     }
     var chips = [7, 10, 13, 16].map(function (n) {
-      var active = Number(d.dl) === n && !trimSlash(d.customDl);
+      var active = !d.free && Number(d.dl) === n && !trimSlash(d.customDl);
       return '<button class="dl-chip' + (active ? ' active' : '') + '" type="button" data-action="dice-dl" data-dl="' + n + '" aria-pressed="' + (active ? 'true' : 'false') + '"><b>DL</b>' + n + '</button>';
     }).join('');
+    var freeChip = '<button class="dl-chip dl-chip-free' + (d.free ? ' active' : '') + '" type="button" data-action="dice-free" aria-pressed="' + (d.free ? 'true' : 'false') + '"><b>自由</b>不设 DL</button>';
+    var rollText = (mode === 'npc' ? '为 NPC 掷' : '掷') + (d.free ? '自由检定' : '骰');
     return '<div class="dice-form">' +
       '<div class="dice-mode-row"><span class="field-label">掷骰者</span><div class="segmented dice-mode-btns" role="group" aria-label="选择掷骰者">' + modeButtons + '</div><span class="dice-mode-tip">' + esc(modeTip) + '</span></div>' +
       (mode === 'npc' ? '<p class="dice-mode-note">' + icon('info') + ' 结果会写入「公开检定记录」；在线网团中会同步到所有玩家的公开掷骰流。</p>' : '') +
       '<div class="' + (mode === 'manual' ? 'form-grid' : 'form-grid form-grid-3') + '">' + topFields + '</div>' +
       '<div class="mod-row mt-12">' +
         '<div class="field"><label class="field-label" for="dice-mod">修正值</label><input class="input" id="dice-mod" type="number" step="1" value="' + esc(String(d.mod)) + '" data-input="dice-mod"></div>' +
-        '<div class="field"><label class="field-label" for="dice-custom-dl">自定义 DL</label><input class="input" id="dice-custom-dl" type="number" min="0" step="1" value="' + esc(String(d.customDl)) + '" placeholder="留空则使用常用难度" data-input="dice-custom-dl"></div>' +
+        '<div class="field"><label class="field-label" for="dice-custom-dl">自定义 DL</label><input class="input" id="dice-custom-dl" type="number" min="0" step="1" value="' + (d.free ? '' : esc(String(d.customDl))) + '" placeholder="' + (d.free ? '自由检定不使用 DL' : '留空则使用常用难度') + '"' + (d.free ? ' disabled' : '') + ' data-input="dice-custom-dl"></div>' +
       '</div>' +
-      '<div class="field mt-12"><span class="field-label">常用难度 <small>DL = 难度等级</small></span><div class="dl-chips">' + chips + '</div></div>' +
+      '<div class="field mt-12"><span class="field-label">常用难度 <small>DL = 难度等级；选「自由」则不设难度</small></span><div class="dl-chips">' + chips + freeChip + '</div></div>' +
       '<div class="roll-actions">' +
-        '<span class="roll-hint">大成功：两骰同点且结果不低于 6；大失败：双 1。</span>' +
+        '<span class="roll-hint">' + (d.free ? '自由检定：不设 DL，只看总计；大成功 / 大失败照常判定。' : '大成功：两骰同点且结果不低于 6；大失败：双 1。') + '</span>' +
         '<div class="btn-group">' +
           (hero ? '<button class="btn btn-soft" type="button" data-action="dice-fill-init">' + icon('compass') + ' 填入先攻修正</button>' : '') +
-          '<button class="btn btn-primary" type="button" data-action="dice-roll">' + icon(mode === 'npc' ? 'target' : 'dice') + (mode === 'npc' ? ' 为 NPC 掷骰' : ' 掷骰') + '</button>' +
+          '<button class="btn btn-primary" type="button" data-action="dice-roll">' + icon(mode === 'npc' ? 'target' : 'dice') + ' ' + rollText + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -3650,6 +3659,7 @@
 
   onInput('dice-custom-dl', function (el) {
     var d = ui.dice;
+    d.free = false;
     d.customDl = el.value;
     if (!trimSlash(d.customDl)) {
       d.dl = 10;
@@ -3659,7 +3669,7 @@
     }
     var custom = !!trimSlash(d.customDl);
     $$('.dl-chip').forEach(function (chip) {
-      var on = !custom && Number(chip.dataset.dl) === Number(d.dl);
+      var on = !custom && chip.dataset.dl !== undefined && Number(chip.dataset.dl) === Number(d.dl);
       chip.classList.toggle('active', on);
       chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -3668,8 +3678,17 @@
 
   onAction('dice-dl', function (el) {
     var n = diceInt(el.dataset.dl, 10);
+    ui.dice.free = false;
     ui.dice.dl = n;
     ui.dice.customDl = '';
+    resetDiceCheck();
+    renderPage();
+  });
+
+  onAction('dice-free', function () {
+    var d = ui.dice;
+    d.free = d.free !== true;
+    d.customDl = '';
     resetDiceCheck();
     renderPage();
   });
@@ -3697,9 +3716,10 @@
     var d = ui.dice;
     ensureDiceDefaults();
     var pool = dicePool();
+    var freeRoll = d.free === true;
     d.mod = diceInt(d.mod, 0);
     d.dl = Math.max(0, diceInt(d.dl, 10));
-    var r = FU.rollCheck({ dice: pool.sides, mod: d.mod, dl: d.dl });
+    var r = FU.rollCheck({ dice: pool.sides, mod: d.mod, dl: freeRoll ? null : d.dl, free: freeRoll });
     r.heroId = pool.hero ? pool.hero.id : null;
     r.heroName = pool.hero ? pool.hero.name : '';
     r.rollKind = pool.mode;
@@ -3721,7 +3741,9 @@
     FU.pushHistory(state, {
       type: 'check',
       title: title,
-      result: r.total + ' 对 DL ' + r.dl + ' · ' + diceOutcomeLabel(r.outcome),
+      result: freeRoll
+        ? '自由检定 · 总计 ' + r.total + (r.crit ? ' · 大成功' : r.fumble ? ' · 大失败' : '')
+        : r.total + ' 对 DL ' + r.dl + ' · ' + diceOutcomeLabel(r.outcome),
       tone: diceOutcomeTone(r.outcome),
       detail: diceFormula(r)
     });

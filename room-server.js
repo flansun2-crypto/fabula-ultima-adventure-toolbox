@@ -971,28 +971,34 @@ async function handleApi(req, res, u) {
     if (![4, 6, 8, 10, 12].includes(sideA) || ![4, 6, 8, 10, 12].includes(sideB)) {
       throw new HttpError(400, '这个英雄的属性骰数据不完整，无法掷骰。');
     }
+    const free = body.free === true;
     const mod = toInt(body.mod, 0);
-    const dl = toInt(body.dl, 10);
+    const dl = free ? null : toInt(body.dl, 10);
     if (!Number.isFinite(mod)) throw new HttpError(400, '修正值必须是数字。');
-    if (!Number.isFinite(dl)) throw new HttpError(400, '难度 DL 必须是数字。');
+    if (!free && !Number.isFinite(dl)) throw new HttpError(400, '难度 DL 必须是数字。');
     if (mod < -20 || mod > 30) throw new HttpError(400, '修正值需要在 -20 到 30 之间。');
-    if (dl < 1 || dl > 40) throw new HttpError(400, '难度 DL 需要在 1 到 40 之间。');
+    if (!free && (dl < 1 || dl > 40)) throw new HttpError(400, '难度 DL 需要在 1 到 40 之间。');
     const a = crypto.randomInt(1, sideA + 1);
     const b = crypto.randomInt(1, sideB + 1);
     const total = a + b + mod;
     const crit = a === b && a >= 6;
     const fumble = a === 1 && b === 1;
-    const success = crit ? true : fumble ? false : total >= dl;
-    const outcome = crit ? '大成功' : fumble ? '大失败' : success ? '成功' : '失败';
-    const tone = crit ? 'crit' : fumble ? 'fumble' : success ? 'success' : 'fail';
+    const success = crit ? true : (fumble ? false : (free ? null : total >= dl));
+    const outcome = crit ? '大成功' : (fumble ? '大失败' : (free ? '自由检定' : (success ? '成功' : '失败')));
+    const tone = crit ? 'crit' : (fumble ? 'fumble' : (free ? 'info' : (success ? 'success' : 'fail')));
+    const result = free
+      ? '自由检定 · 总计 ' + total + (crit ? ' · 大成功' : (fumble ? ' · 大失败' : ''))
+      : total + ' 对 DL ' + dl + ' · ' + outcome;
     const modText = mod >= 0 ? '+' + mod : String(mod);
     const roll = {
       id: 'roll-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'),
       time: now(),
       type: 'check',
       title: hero.name + ' · ' + ATTRS[attrA].label + ' + ' + ATTRS[attrB].label,
-      result: total + ' 对 DL ' + dl + ' · ' + outcome,
+      result: result,
       tone: tone,
+      free: free,
+      dl: dl,
       detail: ATTRS[attrA].code + ' d' + sideA + '(' + a + ') + ' + ATTRS[attrB].code + ' d' + sideB + '(' + b + ') ' + modText,
       actor: { id: player.id, name: player.name },
       heroId: hero.id

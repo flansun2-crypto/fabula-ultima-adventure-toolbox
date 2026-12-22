@@ -25,13 +25,13 @@
    - EventSource `onerror` → 仅更新连接状态为「重连中」，不要清空已有数据；EventSource 会自动重连。
 4. **我的角色**：页面顶部显示「玩家：昵称」「我的英雄：xxx/旁观」。可选但推荐：在角色区提供一个“更换我的英雄”下拉，调用 `POST /api/claim` `{token,heroId}`；409 要提示。角色被其他人认领时，用 presence 里的 `heroId` 显示“由 昵称 扮演”（多个可并列）；自己的角色明显标记“你”。不要在 UI 上因为被占用而禁止旁观。
 5. **掷骰**（必须有，且只做普通双属性检定）：
-   - 仅当 `state && state.heroes.length` 时可用。选择英雄（默认自己角色，否则第一位）、属性 A、属性 B（下拉来自该英雄 `attrs` 的 dice 值：DEX/INS/MIG/WLP，显示如“灵巧 d8”）、难度 DL（快捷 7/10/13/16 + 自定义输入 1–40）、修正值（整数，默认 0）。
-   - 提交 `POST /api/roll` `{token, heroId, attrA, attrB, mod, dl}`（attrA/attrB 为 `dex/ins/mig/wlp`）。按钮在 pending 时禁用，失败显示错误文本。成功的 `roll` 会出现在共享掷骰流；本地也给它做一个明显的“最近结果”卡片（来自 POST 响应的 `roll` 或 SSE 的 roll，避免重复显示）。
+   - 仅当 `state && state.heroes.length` 时可用。选择英雄（默认自己角色，否则第一位）、属性 A、属性 B（下拉来自该英雄 `attrs` 的 dice 值：DEX/INS/MIG/WLP，显示如“灵巧 d8”）、难度 DL（快捷 7/10/13/16 + 自定义输入 1–40；**可选**再加一个「自由」按钮表示不设 DL，本表支持）、修正值（整数，默认 0）。
+   - 提交 `POST /api/roll` `{token, heroId, attrA, attrB, mod, dl}`（attrA/attrB 为 `dex/ins/mig/wlp`）；若页面提供「自由」模式，选自由时请求带 `free: true` 且不带 `dl`（或带任意 `dl`，服务端忽略）。按钮在 pending 时禁用，失败显示错误文本。成功的 `roll` 会出现在共享掷骰流；本地也给它做一个明显的“最近结果”卡片（来自 POST 响应的 `roll` 或 SSE 的 roll，避免重复显示）。
    - 不做攻击检定/伤害/资源改动；这些由 GM 在控制台处理。可在 UI 上说明“攻击和资源由 GM 结算”。
 6. **退出**：玩家栏有「退出桌边」；确认后 `POST /api/leave` `{token}`，清 token 与本地角色，关闭 EventSource，回到加入框。不要自动把别人踢掉。
 7. **房间失效**：`/api/room` 404 → 显示“房间不存在或已刷新，请向 GM 要新链接”，并停止重试；不要白屏。
 8. **公开掷骰流**：把两条来源合并展示、按 `time` 倒序、按 `id` 去重、最多显示 30 条：
-   - 服务端玩家掷骰：`{id,time,type:'check',title,result,tone,detail,actor:{id,name},heroId}`
+   - 服务端玩家掷骰：`{id,time,type:'check',title,result,tone,detail,actor:{id,name},heroId,free,dl}`（`free:true` 时 `dl:null`）
    - 快照 `state.history`（GM 的最近检定）：`{id,time,type,title,result,tone,detail}`（无 actor，可标「GM」）
    - `tone` ∈ `success|fail|crit|fumble|info|attack`，分别做颜色/徽标区分；显示时间 `HH:MM`。标题/结果/细节都直接展示，不自行改写规则文案。
 9. **数据区渲染**（全部用 `textContent`/转义，防止玩家昵称/战役文本注入 HTML）：
@@ -72,7 +72,7 @@
 请求 `{token}`；服务端移除该玩家并关闭其 SSE（尽量先发 `removed` 事件）。
 
 ### POST `/api/roll` → `{ok:true, roll}`
-请求 `{token, heroId, attrA, attrB, mod, dl}`；`attrA/attrB` ∈ `dex|ins|mig|wlp`；服务端从最新快照的 `heroes` 中找对应 `attrs` 作为骰面（必须是 d6/d8/d10/d12；无效 → 400）；`mod` 整数（-20..30，服务端钳制或拒绝）；`dl` 整数 1..40。`state` 为 null 或找不到英雄 → 409/400。
+请求 `{token, heroId, attrA, attrB, mod, dl, free?}`；`attrA/attrB` ∈ `dex|ins|mig|wlp`；服务端从最新快照的 `heroes` 中找对应 `attrs` 作为骰面（必须是 d6/d8/d10/d12；无效 → 400）；`mod` 整数（-20..30，服务端钳制或拒绝）；`dl` 整数 1..40。`free: true`（严格布尔）表示**自由检定**：不设 DL，`dl` 可省略或忽略，服务端不校验 DL，但仍校验 `mod` 与骰面。`state` 为 null 或找不到英雄 → 409/400。
 返回的 `roll` 同时会广播给房间内所有人：
 ```json
 {
@@ -85,7 +85,7 @@
   "heroId": "hero-camila"
 }
 ```
-`tone`: 大成功 `crit`、大失败 `fumble`、成功 `success`、失败 `fail`；`result` 末尾会带“大成功/大失败/成功/失败”。服务端是权威掷骰方。
+`tone`: 大成功 `crit`、大失败 `fumble`、成功 `success`、失败 `fail`、自由检定（非大成功/大失败）`info`；`result` 末尾会带“大成功/大失败/成功/失败”。自由检定时 `free: true`、`dl: null`，`result` 为 `自由检定 · 总计 N`（大成功 / 大失败时追加 ` · 大成功` / ` · 大失败`）。服务端是权威掷骰方。
 
 ### SSE `GET /api/events?code=CODE&token=PLAYER_TOKEN_OR_GM_TOKEN`
 `text/event-stream`；连接立即依次收到 `hello`、`state`、`presence`、`rolls`、`chat`、`stage`，随后是 `hero`（仅玩家，本人认领的私有角色卡）与 `requests`（历史：玩家为本人、GM 为全部）；之后有变化时收到对应事件：

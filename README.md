@@ -20,6 +20,7 @@
 - **我的英雄与资源申请（第十三轮）**：玩家认领英雄后，牌桌上会出现只有本人能看到的「我的英雄」完整角色卡（属性、派生值、战斗档案、装备、法术、英雄技能、奇能、阿尔卡纳、造物、职业资源与羁绊；GM 私密笔记不下发）；HP / MP / IP / FP 的增减由玩家提交申请，GM 在网团控制台的「英雄资源申请」卡里批准或拒绝；批准后由 GM 本地规则引擎写入共享状态（战斗中同步冲突单位，HP 归零会倒下、从 0 恢复会重新站起），玩家可撤回自己的待处理申请。
 - **酒馆悄悄话（第十四轮）**：玩家可以在酒馆里选「悄悄话」私发给 GM；GM 也可以选一位玩家私下说话。悄悄话只出现在 GM 与发收双方的酒馆、未读与刷新后的历史中，其他玩家收不到推送也看不到历史；不进入舞台气泡；支持 GM 删除单条，记录仍受 200 条上限约束。
 - **NPC / 敌方掷骰（第十五轮）**：GM 替 NPC 或敌人掷属性检定不再藏在「手动骰面」里。冒险总览新增「NPC / 敌方掷骰」快捷入口，网团控制台新增「替 NPC / 敌方掷骰」卡（点开即切到 NPC 模式）；「掷骰与检定」页可在「英雄 / NPC·敌方 / 手动骰面」三种掷骰者间切换，NPC 模式可输入任意名字（会从当前战役 NPC 与冲突中的敌方单位给出建议）、选两枚骰、修正值与 DL；结果以「NPC · 名字」写入最近检定，并在网团模式同步到玩家牌桌的公开掷骰流，标为「GM 公开记录」。NPC 检定不会消耗英雄资源 / 物语点。
+- **自由检定（第十六轮）**：不想设难度时，GM 与玩家都可以选「自由」——只掷两枚骰加修正值，**不设 DL、不判成功 / 失败**，只给出总计；大成功 / 大失败照常判定（大成功仍可用机会，大失败仍可记 +1 物语点）。GM 的「掷骰与检定」页在常用难度旁新增「自由」档，三种掷骰者都能用；玩家牌桌的难度行同样多一个「自由」按钮。服务端 `/api/roll` 接受 `free: true` 并继续校验骰面与修正值。结果写作「自由检定 · 总计 N」，在公开掷骰流与历史里都可查。
 
 ![最终物语 · 冒险工具箱 — 冒险总览](screenshots/dashboard.png)
 
@@ -121,7 +122,7 @@ node room-server.js --open --public-url https://fu.example.com
 ![玩家牌桌](screenshots/room-player.png)
 
 - 玩家打开 `/p/<房间码>`，填昵称，认领一名英雄或旁观。桌面与手机都是独立排版：当前战役简介、命刻、线索与伏笔、NPC、团记、「我的英雄」完整角色卡、小队英雄卡、当前冲突与公开战报、公开检定记录。
-- 右侧（手机端在冲突之后）是「掷骰检定」：选英雄、两项属性、DL（1–40）与修正值（−20 到 30）；结果由房间服务用 `crypto.randomInt` 掷出，自动显示在公开检定区，并同步到 GM 控制台与其他玩家。
+- 右侧（手机端在冲突之后）是「掷骰检定」：选英雄、两项属性、DL（1–40）或选「自由」不设难度、修正值（−20 到 30）；结果由房间服务用 `crypto.randomInt` 掷出，自动显示在公开检定区，并同步到 GM 控制台与其他玩家。选「自由」时只显示「自由检定 · 总计 N」，是否成功由 GM 与剧情决定；大成功 / 大失败照常标注。
 - 某人的英雄卡会带「你」标记；当前回合与当前行动者会高亮。当前冲突的公开战报（最近 20 条）实时更新。
 - 玩家可以直接发起普通双属性检定、提交资源调整申请；数值变化要等 GM 在控制台批准后才生效。攻击、伤害、装备与其他战斗流程仍由 GM 结算；玩家端不能编辑角色卡或升级。
 - 手机端会把「当前冲突」排在「掷骰检定」之前，避免当前行动提示被挤出首屏。
@@ -299,13 +300,26 @@ GM 端只把当前战役的**公开投影**发给牌桌，字段以 `room-gm.js`
 
 ![掷骰与检定](screenshots/dice.png)
 
-- **属性检定**：在「掷骰者」选择**英雄**，再从下拉选择英雄与两项属性，自动使用对应属性骰；可调修正值，选择常用难度 DL7 / DL10 / DL13 / DL16 或自定义 DL。
-- **NPC / 敌方**：把「掷骰者」切到 **NPC / 敌方**，输入名字（会提示当前战役 NPC 与冲突中的敌方单位，也可任意起名），选两枚骰与 DL 即可；结果显示为「NPC · 名字」，不消耗英雄资源或物语点。网团模式下会写入公开检定记录并同步到玩家的公开掷骰流。
+- **属性检定**：在「掷骰者」选择**英雄**，再从下拉选择英雄与两项属性，自动使用对应属性骰；可调修正值，选择常用难度 DL7 / DL10 / DL13 / DL16、自定义 DL，或选 **自由** 不设难度。
+- **自由检定（不设 DL）**：点常用难度旁的 **自由 不设 DL**，自定义 DL 输入框会禁用并显示「自由检定不使用 DL」，掷骰按钮变为「掷自由检定」。结果只显示两枚骰与修正值的**总计**，不判成功 / 失败，也不显示「对 DL x」；大成功 / 大失败仍照规则判定（大成功提示可用一个机会，大失败提供 +1 物语点）。切回任一 DL 档位或输入自定义 DL 即退出自由模式；三种掷骰者（英雄 / NPC·敌方 / 手动骰面）都可以自由掷。玩家牌桌的「自由」按钮同理，会记住你之前的 DL，再点一次恢复。
+- **NPC / 敌方**：把「掷骰者」切到 **NPC / 敌方**，输入名字（会提示当前战役 NPC 与冲突中的敌方单位，也可任意起名），选两枚骰与 DL 即可（也可选「自由」）；结果显示为「NPC · 名字」，不消耗英雄资源或物语点。网团模式下会写入公开检定记录并同步到玩家的公开掷骰流。
 - **手动骰面**：不依赖英雄与 NPC，手动选择两项骰面掷骰。
 - **大成功 / 大失败**：双骰同点且 ≥6 为大成功（自动成功并使用一个机会）；双 1 为大失败（自动失败；玩家角色 +1 物语点）。
 - **物语点**：大失败后可一键把 +1 物语点记入当前英雄；大成功时提供 11 条机会速查。
 - **快速攻击**：选择攻击档案、目标防御值、伤害相性与「目标处于防御」，即时预览命中与伤害；不改动角色资源。
 - **检定历史**：最近 30 条摘要，可清空；「填入先攻修正」会把当前检定的修正填到冲突准备里。
+
+![自由检定（不设 DL）下的掷骰页](screenshots/free-check-gm.png)
+
+| 自由检定 · 大失败 | 自由检定 · 大成功 | 手机上选自由 |
+| --- | --- | --- |
+| ![自由检定大失败](screenshots/free-check-gm-fumble.png) | ![自由检定大成功](screenshots/free-check-gm-crit.png) | ![手机自由检定](screenshots/free-check-gm-mobile.png) |
+
+![玩家牌桌的自由检定结果](screenshots/free-check-player.png)
+
+| 手机玩家牌桌的自由检定 |
+| --- |
+| ![手机玩家自由检定](screenshots/free-check-player-mobile.png) |
 
 ![网团控制台里的 NPC 掷骰入口](screenshots/npc-roll-console.png)
 
@@ -533,6 +547,7 @@ node _qa/room-stage-flow.js
 node _qa/room-hero-flow.js
 node _qa/room-whisper-flow.js
 node _qa/room-npc-roll-flow.js
+node _qa/free-check-flow.js
 node _qa/room-e2e-flow.js
 node _qa/room-tunnel-ui-flow.js
 node _qa/agent-table/qa-player.js
@@ -717,5 +732,16 @@ NPC / 敌方掷骰（第十五轮，2026-12-18 晚，Edge / Chromium headless）
 - 测试：`node --check app.js` / `room-gm.js` 通过；`_qa/dice-flow.js` 通过（英雄默认、手动骰面、NPC 名称与结果标题、不出现物语点按钮、攻击与清空记录等原流程保持）；`_qa/room-gm-flow.js` 通过（默认英雄掷骰同步不变）；新增 `_qa/room-npc-roll-flow.js` **8 项通过**（控制台卡片、总览快捷卡、两个入口都进入 NPC 模式、玩家旁观加入、NPC 检定写入历史、玩家公开掷骰流收到 GM 记录、手机 GM 控制台与 NPC 模式无横向溢出）。全量批次（2026-12-18 晚）：`test_core`（58 / 58）、`smoke`、`pages`、`editor-flow`、`dice-flow`、`combat-flow`、`campaign-flow`、`compendium-data-flow`、`misc-flow`、`mobile-flow`、`arcana-flow`、`upgrade-flow`、`rulebook-names-flow`、`gear-flow`（30 / 30）、`resources-flow`（23 / 23）、`check-sheet-flow`（41 / 41）、`mobile-pack-flow`（16 / 16）、`launcher-public-url-flow`（13 / 13）、`room-server-flow`（26 项检查）、`room-gm-flow`、`room-chat-flow`、`room-stage-flow`、`room-hero-flow`、`room-whisper-flow`、`room-npc-roll-flow`、`room-e2e-flow`、`room-tunnel-ui-flow`、`agent-table/qa-player.js`（49 / 49）共 28 项全部 exit 0；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
 - 交付物：`screenshots/` 新增 `npc-roll-console.png`、`npc-roll-player.png`、`npc-roll-console-mobile.png`、`npc-roll-gm-mobile.png`，并刷新 `dashboard.png`（五个快捷卡）、`dice.png`（NPC 模式结果）与 `mobile-dashboard.png`（共 56 张，README 引用 56 张）；手机单文件版重新生成（1,123,023 字节，sha256 `d950e833d21e3d95950dfa3e40ba9c1c1950e62a7b11f7b98f5ad1d9e14e1ca5`）并复制到 `D:\write\Fu工具箱\最终物语冒险工具箱-手机版.html`；两份分享版 zip 重新打包为 **79 项**（23 个运行 / 说明文件 + 56 张截图），条目与源文件逐一校验一致，4 个 `.cmd` 均为纯 ASCII。
 - 已知限制：只做 NPC / 敌方的属性检定，不处理 NPC 的攻击、伤害或战斗动作（仍由冲突页或 GM 手动结算）；NPC 名字只是本次检定的标签，不会建立 NPC 角色卡，也不记录其 HP / MP / 装备；NPC 模式、手动骰面不消耗英雄资源或物语点；结果只进公开检定记录与玩家公开掷骰流，不进酒馆聊天流；仍依赖 GM 浏览器在线同步（离开 GM 页面则玩家看不到新记录）；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
+
+自由检定（第十六轮，2026-12-18 晚，Edge / Chromium headless）：
+
+- 规则：`core.js` 的 `rollCheck` 新增 `free` 选项（默认 `false`）。自由检定不设 DL、不判成功 / 失败，只把两枚骰与修正值相加给出总计；大成功 / 大失败照旧判定（`tone` 为 `crit` / `fumble`；其余为 `info`），结果写作「自由检定 · 总计 N」（大成功 / 大失败追加标注），`detail` 末尾带「· 自由」。`describeCheckTitle` / `describeCheckResult` 同步支持，历史与公开掷骰流复核结果时不会凭空补出「对 DL x」。
+- GM 界面：`app.js` 的「掷骰与检定」在常用难度 DL7 / DL10 / DL13 / DL16 后新增「**自由** 不设 DL」芯片；选中后 DL 输入框禁用并显示占位「自由检定不使用 DL」，掷骰按钮变为「掷自由检定」/「为 NPC 掷自由检定」，结果区显示「不设 DL」与「自由检定不设 DL」说明。三种掷骰者（英雄 / NPC·敌方 / 手动骰面）都可以自由掷；大成功的机会面板、大失败 +1 物语点按钮在自由检定下照常可用。点任意 DL 档位或输入自定义 DL 即退出自由模式。
+- 玩家牌桌：`table.html` / `table.js` 的难度行新增「自由」按钮（`#roll-dl-free`，带 `aria-pressed`）；选中时请求带 `free: true`、不带 `dl`，预览显示「自由检定（不设 DL）」，结果卡片按 `tone: info` 显示「记录」徽章；再点一次或选任一 DL 档位恢复原来的 DL（默认 10）。`tone: 'info'` 在公开掷骰流正常显示，不会掉进静默状态。
+- 服务端：`room-server.js` 的 `rollCheckForHero` 与 `POST /api/roll` 支持严格布尔 `free: true`（忽略 `dl`，仍校验骰面与修正值，返回 `free: true, dl: null`，`result` 为「自由检定 · 总计 N」）；非 `free` 请求行为不变。
+- 改动文件：`core.js`、`app.js`、`styles.css`（自由徽章与芯片样式）、`room-server.js`、`table.html`、`table.js`、`test_core.js`、`README.md`、`_qa/room-contract.md`；新增 `_qa/free-check-flow.js`。未改 `data.js`、`room-gm.js`、`index.html`、`room.css`。
+- 测试：`node --check` 覆盖 `app.js` / `core.js` / `room-server.js` / `table.js` 全部通过；`node test_core.js` **59 / 59**；新增 `_qa/free-check-flow.js` **11 项通过**（GM 英雄自由掷「自由检定 · 总计 18」、点 DL 芯片退出自由模式并清空、GM NPC 自由掷、自由检定大失败（总计 2 · 大失败 + 物语点按钮）、自由检定大成功（总计 12 · 大成功）、普通 DL 回归、玩家自由掷存储与显示、退出自由恢复 DL 10 并可掷 DL 13、`/api/roll` 的 `free` 与 DL 两条校验路径、手机 GM 自由模式无溢出、手机玩家自由掷）。全量批次（2026-12-22 午）：`test_core`（59 / 59）、`smoke`、`pages`、`editor-flow`、`dice-flow`、`combat-flow`、`campaign-flow`、`compendium-data-flow`、`misc-flow`、`mobile-flow`、`arcana-flow`、`upgrade-flow`、`rulebook-names-flow`、`gear-flow`（30 / 30）、`resources-flow`（23 / 23）、`check-sheet-flow`（41 / 41）、`mobile-pack-flow`（16 / 16）、`launcher-public-url-flow`（13 / 13）、`free-check-flow`（11 项）、`room-server-flow`（26 项检查）、`room-gm-flow`、`room-chat-flow`、`room-stage-flow`、`room-hero-flow`、`room-whisper-flow`、`room-npc-roll-flow`（8 项）、`room-e2e-flow`（8 项）、`room-tunnel-ui-flow`、`agent-table/qa-player.js`（49 / 49）共 29 项全部 exit 0；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
+- 交付物：`screenshots/` 新增 `free-check-gm.png`、`free-check-gm-fumble.png`、`free-check-gm-crit.png`、`free-check-gm-mobile.png`、`free-check-player.png`、`free-check-player-mobile.png`，并刷新 `dice.png`（共 62 张，README 引用 62 张）；手机单文件版重新生成（1,124,784 字节，sha256 `ae76de031a50acd058f9fea6916678bdda7217738c8b2c876b7fa1bdf747d382`）并复制到 `D:\write\Fu工具箱\最终物语冒险工具箱-手机版.html`；两份分享版 zip 重新打包为 **85 项**（23 个运行 / 说明文件 + 62 张截图），条目与源文件逐一校验一致，4 个 `.cmd` 均为纯 ASCII。
+- 已知限制：自由检定只给出总计，不判断目标、难度或后果，是否成功由 GM 与桌面共识裁定；NPC 自由掷只作公开记录，不改 NPC 数据；未提供「只选一枚骰」或三骰检定的自由模式；玩家牌桌不能设置自由检定的标签或备注；未重跑真实 Quick Tunnel 的 `room-tunnel-flow`。
 
 > 测试通过只代表上述流程可重复执行，不代表对无限自由叙事的规则裁定；复杂情况请以规则书和桌面共识为准。
