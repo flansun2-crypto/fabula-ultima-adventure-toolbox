@@ -713,7 +713,7 @@
     }
 
     /* --------------------------- normalized hero ------------------------ */
-    function normalizeHero(raw) {
+    function normalizeHero(raw, extraQuirks) {
       const r = raw && typeof raw === 'object' ? raw : {};
       const norm = {
         id: str(r.id) || uid('hero'),
@@ -762,9 +762,12 @@
         });
         return out;
       }
+      let customQuirkNames = null;
+      if (extraQuirks && typeof extraQuirks.has === 'function') customQuirkNames = extraQuirks;
+      else if (Array.isArray(extraQuirks)) customQuirkNames = new Set(extraQuirks.map(function (x) { return str(x); }));
       norm.spells = uniqValid(r.spells, spellByName);
       norm.heroicSkills = uniqValid(r.heroicSkills, heroSkillByName);
-      norm.quirks = uniqValid(r.quirks, quirkByName);
+      norm.quirks = uniqValid(r.quirks, customQuirkNames ? { has: function (name) { return quirkByName.has(name) || customQuirkNames.has(name); } } : quirkByName);
       norm.arcana = normalizeArcana(r.arcana);
       norm.inventions = normalizeInventions(r.inventions);
 
@@ -1722,18 +1725,21 @@
         activeCampaignId: null,
         combat: null,
         history: [],
-        customMobs: []
+        customMobs: [],
+        customQuirks: []
       };
+      state.customQuirks = normalizeCustomQuirks(r.customQuirks);
+      const quirkNames = state.customQuirks.map(function (q) { return q.name; });
       const seenHeroes = new Set();
       (Array.isArray(r.heroes) ? r.heroes : []).forEach(function (h) {
-        const hero = normalizeHero(h);
+        const hero = normalizeHero(h, quirkNames);
         if (seenHeroes.has(hero.id)) hero.id = uid('hero');
         seenHeroes.add(hero.id);
         state.heroes.push(hero);
       });
       const seenLibrary = new Set();
       (Array.isArray(r.heroLibrary) ? r.heroLibrary : []).slice(0, 200).forEach(function (h) {
-        const hero = normalizeHero(h);
+        const hero = normalizeHero(h, quirkNames);
         if (seenLibrary.has(hero.id)) hero.id = uid('hero');
         seenLibrary.add(hero.id);
         state.heroLibrary.push(hero);
@@ -1756,14 +1762,22 @@
     /* --------------------------- hero import/export --------------------- */
     const HERO_FILE_FORMAT = 'fu-adventure-toolbox-hero';
 
-    function exportHero(hero) {
-      return {
+    function exportHero(hero, customQuirks) {
+      const cqs = (Array.isArray(customQuirks) ? customQuirks : []).map(normalizeCustomQuirk);
+      const names = cqs.map(function (q) { return q.name; });
+      const clean = normalizeHero(hero, names);
+      const used = clean.quirks.map(function (name) {
+        return cqs.filter(function (q) { return q.name === name; })[0] || null;
+      }).filter(Boolean);
+      const out = {
         app: '最终物语 · 冒险工具箱',
         format: HERO_FILE_FORMAT,
         version: 1,
         exportedAt: new Date().toISOString(),
-        hero: normalizeHero(hero)
+        hero: clean
       };
+      if (used.length) out.customQuirks = used;
+      return out;
     }
 
     function importHero(raw, opts) {
@@ -1776,12 +1790,21 @@
         return { ok: false, error: '角色文件内容无效。' };
       }
       let src = dataIn;
-      if (dataIn.format === HERO_FILE_FORMAT) src = dataIn.hero;
+      let customDefs = [];
+      if (dataIn.format === HERO_FILE_FORMAT) {
+        src = dataIn.hero;
+        customDefs = normalizeCustomQuirks(dataIn.customQuirks);
+      }
       if (!src || typeof src !== 'object' || Array.isArray(src)) return { ok: false, error: '文件里没有找到角色数据。' };
       if (!src.name && !Array.isArray(src.classes) && !src.attrs) return { ok: false, error: '这个文件看起来不是角色存档。' };
-      const hero = normalizeHero(src);
+      const quirkNames = customDefs.map(function (q) { return q.name; });
+      (Array.isArray(o.quirkNames) ? o.quirkNames : []).forEach(function (n) {
+        const v = str(n);
+        if (v && quirkNames.indexOf(v) < 0) quirkNames.push(v);
+      });
+      const hero = normalizeHero(src, quirkNames);
       if (o.keepId !== true) hero.id = uid('hero');
-      return { ok: true, hero: hero };
+      return { ok: true, hero: hero, customQuirks: customDefs };
     }
 
     function pushHistory(state, entry) {
@@ -2016,7 +2039,8 @@
         activeCampaignId: SEED_CAMPAIGN.id,
         combat: null,
         history: [],
-        customMobs: []
+        customMobs: [],
+        customQuirks: []
       });
     }
 
@@ -2704,9 +2728,9 @@
       return out.slice(0, 12);
     }
 
-    function quirkDraftText(raw) {
+    function quirkDraftBody(raw) {
       const d = normalizeQuirkDraft(raw);
-      const parts = ['【奇能 · ' + (d.name || '未命名奇能') + '】'];
+      const parts = [];
       if (d.concept) parts.push(d.concept);
       const qs = quirkDraftQuestions(d.questions);
       if (qs.length) {
@@ -2715,8 +2739,64 @@
       if (d.mechanic) parts.push('核心机制：\n' + d.mechanic);
       if (d.cost) parts.push('代价与限制：\n' + d.cost);
       if (d.ending) parts.push('终局与成长：\n' + d.ending);
+      return parts.join('\n\n');
+    }
+
+    function quirkDraftText(raw) {
+      const d = normalizeQuirkDraft(raw);
+      const parts = ['【奇能 · ' + (d.name || '未命名奇能') + '】'];
+      const body = quirkDraftBody(d);
+      if (body) parts.push(body);
       parts.push('—— 自制奇能（《最终物语》· 设计工坊）');
       return parts.join('\n\n');
+    }
+
+    // ---- 自创奇能（第 20 轮）：写进存档，可被英雄编辑器与角色卡选用；不改官方 46 条数据 ----
+    const CUSTOM_QUIRK_SOURCE = '自创 · 设计工坊';
+    const CUSTOM_QUIRKS_MAX = 60;
+
+    function normalizeCustomQuirk(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const d = normalizeQuirkDraft(r);
+      return {
+        id: str(r.id) || uid('cquirk'),
+        name: d.name || '未命名奇能',
+        concept: d.concept,
+        questions: d.questions,
+        mechanic: d.mechanic,
+        cost: d.cost,
+        ending: d.ending
+      };
+    }
+
+    function normalizeCustomQuirks(list) {
+      const out = [];
+      const used = new Set(quirkList.map(function (q) { return q.name; }));
+      (Array.isArray(list) ? list : []).forEach(function (raw) {
+        if (out.length >= CUSTOM_QUIRKS_MAX) return;
+        const q = normalizeCustomQuirk(raw);
+        let name = q.name;
+        if (used.has(name)) {
+          const base = q.name.slice(0, 22);
+          let n = 1;
+          do { n++; name = base + '·自创' + n; } while (used.has(name));
+        }
+        q.name = name;
+        used.add(name);
+        out.push(q);
+      });
+      return out;
+    }
+
+    function customQuirkEntry(q) {
+      const d = normalizeCustomQuirk(q);
+      return {
+        name: d.name,
+        source: CUSTOM_QUIRK_SOURCE,
+        tags: [],
+        custom: true,
+        content: quirkDraftBody(d)
+      };
     }
 
     function quirkSampleStats() {
@@ -3021,7 +3101,10 @@
       mobDraftFromMob: mobDraftFromMob, npcDesignSummary: npcDesignSummary,
       QUIRK_DESIGN_FIELDS: QUIRK_DESIGN_FIELDS,
       blankQuirkDraft: blankQuirkDraft, normalizeQuirkDraft: normalizeQuirkDraft,
-      quirkDraftQuestions: quirkDraftQuestions, quirkDraftText: quirkDraftText,
+      quirkDraftQuestions: quirkDraftQuestions, quirkDraftText: quirkDraftText, quirkDraftBody: quirkDraftBody,
+      CUSTOM_QUIRK_SOURCE: CUSTOM_QUIRK_SOURCE, CUSTOM_QUIRKS_MAX: CUSTOM_QUIRKS_MAX,
+      normalizeCustomQuirk: normalizeCustomQuirk, normalizeCustomQuirks: normalizeCustomQuirks,
+      customQuirkEntry: customQuirkEntry,
       quirkDraftWarnings: quirkDraftWarnings, quirkSampleStats: quirkSampleStats,
       quirkPanel: quirkPanel, quirkPanelForDraft: quirkPanelForDraft,
       quirkSamplePanels: quirkSamplePanels, quirkPanelDist: quirkPanelDist,

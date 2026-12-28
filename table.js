@@ -1828,7 +1828,14 @@
     abilitySec.appendChild(h('p', 'tt-sheet-subhead', '英雄技能'));
     addNamedFold(asArray(sheet.heroicSkills), FU.heroSkillByName, '还没有英雄技能。');
     abilitySec.appendChild(h('p', 'tt-sheet-subhead', '奇能'));
-    addNamedFold(asArray(sheet.quirks), FU.quirkByName, '还没有奇能。');
+    const quirkLookup = new Map(FU.quirkByName);
+    asArray(sheet.customQuirks).forEach(function (q) {
+      try {
+        const entry = FU.customQuirkEntry(q);
+        if (entry && entry.name) quirkLookup.set(entry.name, entry);
+      } catch (err) { /* malformed custom quirk */ }
+    });
+    addNamedFold(asArray(sheet.quirks), quirkLookup, '还没有奇能。');
 
     const arcana = asArray(sheet.arcana).filter(function (item) { return item && item.name; });
     if (arcana.length) {

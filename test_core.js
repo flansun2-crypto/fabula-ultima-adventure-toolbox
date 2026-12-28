@@ -1234,6 +1234,50 @@ test('设计工坊：奇能面板参考分（样本分布、权重、词条与�
   assert(FU.quirkPanelVerdict(4).label.indexOf('官方中段') >= 0);
 });
 
+test('自创奇能：存档归一化、角色卡解析与导出导入', function () {
+  const cq = FU.normalizeCustomQuirk({ name: '雨中的守桥人', concept: '守桥', questions: '桥为何而守？\n雨停之后你去哪？', mechanic: '每场游戏限一次，可以重掷一次检定。', cost: 'GM 可给 1 点物语点。', ending: '换一个英雄技能。' });
+  eq(cq.name, '雨中的守桥人');
+  assert(cq.id.indexOf('cquirk') >= 0, '自创奇能有独立 id');
+  eq(FU.normalizeCustomQuirk({}).name, '未命名奇能');
+  const dupes = FU.normalizeCustomQuirks([{ name: '堕落天使' }, { name: '堕落天使' }, { name: '堕落天使' }]);
+  eq(dupes.length, 3);
+  eq(dupes[0].name, '堕落天使·自创2', '与官方同名时避让');
+  eq(new Set(dupes.map(function (q) { return q.name; })).size, 3, '自创条目之间不重名');
+  const many = FU.normalizeCustomQuirks(Array.from({ length: 61 }, function (_, i) { return { name: '自创' + i }; }));
+  eq(many.length, FU.CUSTOM_QUIRKS_MAX);
+  eq(FU.CUSTOM_QUIRKS_MAX, 60);
+
+  const entry = FU.customQuirkEntry(cq);
+  eq(entry.name, '雨中的守桥人');
+  eq(entry.source, FU.CUSTOM_QUIRK_SOURCE);
+  eq(entry.custom, true);
+  assert(entry.content.indexOf('引导问题：') >= 0 && entry.content.indexOf('核心机制：') >= 0, '条目正文含引导问题与机制');
+  eq(FU.quirkDraftBody(cq), entry.content);
+
+  const st = FU.normalizeState({
+    customQuirks: [cq],
+    heroes: [{ name: '甲', quirks: ['雨中的守桥人', '不存在奇能', '堕落天使'] }]
+  });
+  eq(st.customQuirks.length, 1);
+  eq(st.heroes[0].quirks, ['雨中的守桥人', '堕落天使'], '自创奇能名保留，未知丢弃');
+  eq(FU.normalizeState({}).customQuirks, [], '旧存档自动补 customQuirks');
+  eq(FU.normalizeHero({ quirks: ['雨中的守桥人'] }).quirks, [], '没有自创奇能名单时只认官方');
+  eq(FU.normalizeHero({ quirks: ['雨中的守桥人'] }, ['雨中的守桥人']).quirks, ['雨中的守桥人'], '传入自创名单后保留');
+
+  const hero = FU.normalizeHero({ name: '乙', quirks: ['雨中的守桥人'] }, ['雨中的守桥人']);
+  const file = FU.exportHero(hero, [cq]);
+  eq(file.customQuirks.length, 1, '导出文件附上用到的自创奇能');
+  eq(file.customQuirks[0].name, '雨中的守桥人');
+  const imported = FU.importHero(JSON.stringify(file));
+  eq(imported.ok, true);
+  eq(imported.hero.quirks, ['雨中的守桥人'], '导入后奇能名不被丢掉');
+  eq(imported.customQuirks.length, 1, '导入返回自创奇能定义');
+  const fileNoUse = FU.exportHero(FU.normalizeHero({ name: '丙', quirks: ['堕落天使'] }), [cq]);
+  eq('customQuirks' in fileNoUse, false, '没用到自创奇能时不附带定义');
+  const libImport = FU.importHero({ format: FU.HERO_FILE_FORMAT, hero: hero }, { quirkNames: ['雨中的守桥人'] });
+  eq(libImport.hero.quirks, ['雨中的守桥人'], '角色库导入可传当前自创名单');
+});
+
 console.log('\n========== 结果 ==========');
 console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
 process.exitCode = failed ? 1 : 0;

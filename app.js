@@ -802,8 +802,11 @@
   }
 
   function quirkFold(quirkName) {
-    var q = FU.quirkByName.get(quirkName);
-    if (!q) return '';
+    var q = quirkInfoByName(quirkName);
+    if (!q) {
+      return '<details class="fold"><summary><span class="fold-title">' + esc(quirkName) + tag('未找到原文', 'muted') +
+        '</span></summary><div class="fold-body"><div class="muted">这条奇能不在当前资料库里；可能是从别的存档导入的自创奇能。可以在英雄编辑器里更换，或回设计工坊补回同名自创奇能。</div></div></details>';
+    }
     return '<details class="fold"><summary><span class="fold-title">' + esc(q.name) +
       (q.source ? tag(esc(q.source), 'gold') : '') +
       (q.tags || []).slice(0, 3).map(function (t) { return tag(esc(t), 'muted'); }).join('') +
@@ -924,7 +927,7 @@
   }
 
   function heroSheetHTML(hero) {
-    var clean = FU.normalizeHero(FU.clone(hero));
+    var clean = normalizeHeroState(FU.clone(hero));
     var d = FU.deriveHero(clean);
     var st = clean.state;
     var warnings = FU.heroWarnings(clean);
@@ -1063,7 +1066,8 @@
       '<div class="card-note mt-12">又称「奥灵」。同一时间只能有 1 位「显化中」的已连结者：召唤通常需 1 动作与 40 MP；场景结束、倒下或离场会自动解除；遣散效果只在主动解除时触发。</div>' +
     '</div>';
 
-    var inventionsCard = '<div class="sheet-card span-6"><div class="sheet-card-title"><h3>造物</h3><span class="card-note">' + clean.inventions.length + ' / ' + FU.INVENTIONS_MAX + ' 件</span></div>' +
+    var inventionsCard = '<div class="sheet-card span-6"><div class="sheet-card-title"><h3>造物</h3><div class="sheet-card-tools"><span class="card-note">' + clean.inventions.length + ' / ' + FU.INVENTIONS_MAX + ' 件</span>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-action="sheet-add-invention" data-hero-id="' + esc(clean.id) + '" title="打开编辑器添加造物，可用建造器估算价格与进度">' + icon('plus', 'icon-sm') + ' 添加造物</button></div></div>' +
       (clean.inventions.length ? '<div class="invention-list">' + clean.inventions.map(inventionSheetCard).join('') + '</div>' :
         '<div class="soft-empty">' + icon('flame') + '<span>还没有记录造物。可在编辑器中用建造器估算价格与进度，并记录每天投入的进度。</span></div>') +
       '<div class="card-note mt-12">工程价格与需求进度可按规则书建造器估算；每格进度需要 100 z 材料，进度账本记录每天的推进。材料、推进检定与完工效果仍由桌边裁定。</div>' +
@@ -1102,7 +1106,9 @@
         '<div class="card-note mt-12">职业资源只做记录与展示，规则效果由桌边按资料库原文裁定；完整列表在资料库「职业资源」页签。</div></div>';
     }
 
-    var abilitiesCard = '<div class="sheet-card span-12"><div class="sheet-card-title"><h3>英雄技能与奇能</h3><span class="card-note">已选 ' + clean.heroicSkills.length + ' 项英雄技能 · ' + clean.quirks.length + ' 项奇能</span></div>' +
+    var abilitiesCard = '<div class="sheet-card span-12"><div class="sheet-card-title"><h3>英雄技能与奇能</h3><div class="sheet-card-tools"><span class="card-note">已选 ' + clean.heroicSkills.length + ' 项英雄技能 · ' + clean.quirks.length + ' 项奇能</span>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-action="sheet-add-quirk" data-hero-id="' + esc(clean.id) + '" title="打开英雄编辑器的奇能页签">' + icon('plus', 'icon-sm') + ' 添加奇能</button>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-action="sheet-design-quirk" title="去设计工坊起草自创奇能">' + icon('sparkles', 'icon-sm') + ' 设计奇能</button></div></div>' +
       '<div class="subhead">英雄技能</div>' +
       (clean.heroicSkills.length ? clean.heroicSkills.map(heroSkillFold).join('') : '<div class="soft-empty">' + icon('sparkles') + '<span>通关职业精通后可以学习英雄技能，也可以先在这里预选。</span></div>') +
       '<div class="subhead">奇能</div>' +
@@ -1131,7 +1137,7 @@
   }
 
   function heroSheetText(hero) {
-    var clean = FU.normalizeHero(FU.clone(hero));
+    var clean = normalizeHeroState(FU.clone(hero));
     var sheet = $('.sheet');
     if (!sheet) return '';
     var clone = sheet.cloneNode(true);
@@ -1259,7 +1265,7 @@
     if (!ui.editor) return;
     var ed = ui.editor;
     ed.dirty = true;
-    var clean = FU.normalizeHero(FU.clone(ed.draft));
+    var clean = normalizeHeroState(FU.clone(ed.draft));
     var d = FU.deriveHero(clean);
     var preview = $('#editor-preview');
     if (preview) preview.innerHTML = draftPreviewHTML(d);
@@ -1809,7 +1815,7 @@
       if (g.accessory === oldName) g.accessory = item.name;
     }
     if (equip) equipGearItem(g, item);
-    var clean = FU.normalizeHero(FU.clone(ed.draft));
+    var clean = normalizeHeroState(FU.clone(ed.draft));
     ed.draft.gear = clean.gear;
     ed.workshop = null;
     markEditorDirty();
@@ -1922,7 +1928,7 @@
           '<div class="pick-desc">' + esc(clip(sk.content || '', 115)) + '</div></div></label>';
       });
     } else if (picker === 'quirk') {
-      FU.quirkList.forEach(function (qk) {
+      customQuirkEntries().concat(FU.quirkList).forEach(function (qk) {
         if (!textMatches([qk.name, qk.source, (qk.tags || []).join(' '), qk.content].join(' '), q)) return;
         var checked = ed.draft.quirks.indexOf(qk.name) >= 0;
         var meta = tag(esc(qk.source || '奇能'), 'gold');
@@ -1962,9 +1968,9 @@
   function selectedQuirkListHTML(ed) {
     if (!ed.draft.quirks.length) return '<div class="pick-empty">还没有选择奇能。</div>';
     return ed.draft.quirks.map(function (name) {
-      var qk = FU.quirkByName.get(name);
-      if (!qk) return '';
-      return selectionItemHTML(name, tag(esc(qk.source || '奇能'), 'gold'), 'editor-remove-quirk', 'data-name="' + esc(name) + '"');
+      var qk = quirkInfoByName(name);
+      var meta = qk ? tag(esc(qk.source || '奇能'), 'gold') : tag('未找到原文', 'muted');
+      return selectionItemHTML(name, meta, 'editor-remove-quirk', 'data-name="' + esc(name) + '"');
     }).join('');
   }
 
@@ -1980,7 +1986,7 @@
     var kind = ed.skillKind === 'quirk' ? 'quirk' : 'hero';
     var tabs = '<div class="tabs" style="margin-bottom:10px">' +
       '<button class="tab' + (kind === 'hero' ? ' active' : '') + '" type="button" data-action="editor-skill-kind" data-kind="hero">英雄技能 <span class="tab-count">' + FU.heroSkillList.length + '</span></button>' +
-      '<button class="tab' + (kind === 'quirk' ? ' active' : '') + '" type="button" data-action="editor-skill-kind" data-kind="quirk">奇能 <span class="tab-count">' + FU.quirkList.length + '</span></button>' +
+      '<button class="tab' + (kind === 'quirk' ? ' active' : '') + '" type="button" data-action="editor-skill-kind" data-kind="quirk">奇能 <span class="tab-count">' + (FU.quirkList.length + customQuirks().length) + '</span></button>' +
     '</div>';
     var picker = editorPickerBoxHTML(kind, kind === 'hero' ? '搜索英雄技能、来源或前提…' : '搜索奇能、来源或关键词…');
     return '<div class="two-pane">' +
@@ -2138,7 +2144,7 @@
   function editorModalHTML() {
     if (!ui.editor) return '';
     var ed = ui.editor;
-    var clean = FU.normalizeHero(FU.clone(ed.draft));
+    var clean = normalizeHeroState(FU.clone(ed.draft));
     var d = FU.deriveHero(clean);
     var body = '';
     if (ed.tab === 'classes') body = editorClassesHTML(ed);
@@ -2180,41 +2186,67 @@
       extra: { hp: 0, mp: 0, ip: 0, pdef: 0, mdef: 0, init: 0 },
       bonds: [], notes: ''
     };
-    var draft = FU.normalizeHero(raw);
+    var draft = normalizeHeroState(raw);
     draft.id = raw.id;
     draft.name = '';
     return draft;
   }
 
-  function openEditorDraft(raw, isNew, heroId) {
-    var draft = FU.normalizeHero(FU.clone(raw));
+  function blankInventionDraft() {
+    return {
+      name: '', power: '', scope: '', durability: '', cost: 0, progress: 0, required: 4, flaw: '', effect: '', note: '',
+      build: { power: '', scope: '', durability: '', flawed: false },
+      ledger: { workers: 0, tinkerers: 0, helpers: 0, entries: [] }
+    };
+  }
+
+  function openEditorDraft(raw, isNew, heroId, opts) {
+    opts = opts || {};
+    var draft = normalizeHeroState(FU.clone(raw));
     if (!raw || !raw.name || !String(raw.name).trim()) draft.name = '';
     if (isNew) draft.id = draft.id || FU.uid('hero');
     var id = isNew ? draft.id : (heroId || draft.id);
+    var editTab = ['basic', 'classes', 'gear', 'skills', 'arcana', 'bonds'].indexOf(opts.tab) >= 0 ? opts.tab : 'basic';
+    var skillKind = opts.skillKind === 'quirk' ? 'quirk' : 'hero';
+    var addedInvention = false;
+    if (opts.addInvention && Array.isArray(draft.inventions) && draft.inventions.length < FU.INVENTIONS_MAX) {
+      draft.inventions.push(blankInventionDraft());
+      addedInvention = true;
+    }
     ui.editor = {
       isNew: !!isNew,
       heroId: id,
       draft: draft,
-      tab: 'basic',
-      dirty: false,
-      skillKind: 'hero',
+      tab: editTab,
+      dirty: addedInvention,
+      skillKind: skillKind,
       search: { spells: '', hero: '', quirk: '' }
     };
     ui.modal = { type: 'editor' };
     ui.confirm = null;
     ui.lastRenderedModal = null;
     renderModals();
-    var nameInput = $('#editor-name');
-    if (nameInput) {
-      nameInput.focus();
-      var len = nameInput.value.length;
-      nameInput.setSelectionRange(len, len);
+    var focusEl = null;
+    if (addedInvention) {
+      var invInputs = $$('[data-input="editor-invention-field"][data-field="name"]');
+      if (invInputs.length) focusEl = invInputs[invInputs.length - 1];
+    } else if (editTab === 'skills' && skillKind === 'quirk') {
+      focusEl = $('[data-input="editor-picker-search"][data-picker="quirk"]');
+    } else if (editTab === 'basic') {
+      focusEl = $('#editor-name');
+    }
+    if (focusEl) {
+      focusEl.focus();
+      if (focusEl.setSelectionRange) {
+        var len = focusEl.value.length;
+        focusEl.setSelectionRange(len, len);
+      }
     }
   }
 
-  function openEditorForHero(hero) {
+  function openEditorForHero(hero, opts) {
     if (!hero) return;
-    openEditorDraft(FU.clone(hero), false, hero.id);
+    openEditorDraft(FU.clone(hero), false, hero.id, opts);
   }
 
   function openBlankEditor() {
@@ -2258,7 +2290,7 @@
       toast('请填写英雄姓名。', 'warn');
       return;
     }
-    var clean = FU.normalizeHero(FU.clone(draft));
+    var clean = normalizeHeroState(FU.clone(draft));
     if (!clean.classes.length) {
       ed.tab = 'classes';
       markEditorDirty();
@@ -2318,13 +2350,29 @@
     if (h) openEditorForHero(h);
   });
 
+  onAction('sheet-add-quirk', function (el) {
+    var h = targetHero(el);
+    if (h) openEditorForHero(h, { tab: 'skills', skillKind: 'quirk' });
+  });
+
+  onAction('sheet-add-invention', function (el) {
+    var h = targetHero(el);
+    if (h) openEditorForHero(h, { tab: 'arcana', addInvention: true });
+  });
+
+  onAction('sheet-design-quirk', function () {
+    ensureDesignState();
+    ui.design.tab = 'quirk';
+    gotoPage('design');
+  });
+
   onAction('duplicate-hero', function (el) {
     var hero = targetHero(el);
     if (!hero) return;
     var copy = FU.clone(hero);
     copy.id = FU.uid('hero');
     copy.name = (String(hero.name || '英雄') + '（副本）').slice(0, 40);
-    var clean = FU.normalizeHero(copy);
+    var clean = normalizeHeroState(copy);
     state.heroes.push(clean);
     ui.selectedHeroId = clean.id;
     commit('已复制英雄：' + clean.name);
@@ -2564,11 +2612,7 @@
       toast('最多记录 ' + FU.INVENTIONS_MAX + ' 件造物。', 'warn');
       return;
     }
-    ed.draft.inventions.push({
-      name: '', power: '', scope: '', durability: '', cost: 0, progress: 0, required: 4, flaw: '', effect: '', note: '',
-      build: { power: '', scope: '', durability: '', flawed: false },
-      ledger: { workers: 0, tinkerers: 0, helpers: 0, entries: [] }
-    });
+    ed.draft.inventions.push(blankInventionDraft());
     markEditorDirty();
     renderModals();
     var inputs = $$('[data-input="editor-invention-field"][data-field="name"]');
@@ -2788,7 +2832,7 @@
     } else if (field === 'includeRare') {
       g.includeRare = !!el.checked;
     }
-    var clean = FU.normalizeHero(FU.clone(ed.draft));
+    var clean = normalizeHeroState(FU.clone(ed.draft));
     ed.draft.gear = clean.gear;
     markEditorDirty();
     renderModals();
@@ -2840,7 +2884,7 @@
         if (g.accessory === item.name) g.accessory = null;
         if (ed.workshop && ed.workshop.editing === idx) ed.workshop = null;
         else if (ed.workshop && ed.workshop.editing > idx) ed.workshop.editing -= 1;
-        var clean = FU.normalizeHero(FU.clone(ed.draft));
+        var clean = normalizeHeroState(FU.clone(ed.draft));
         ed.draft.gear = clean.gear;
         markEditorDirty();
         renderModals();
@@ -6266,7 +6310,7 @@
   var DESIGN_DICE_ATTRS = [['DEX 灵巧', 'dex'], ['INS 洞察', 'ins'], ['MIG 力量', 'mig'], ['WLP 意志', 'wlp']];
 
   function makeDesignState() {
-    return { tab: 'mob', mob: null, editingMobId: null, npc: null, editingNpcId: null, quirk: null };
+    return { tab: 'mob', mob: null, editingMobId: null, npc: null, editingNpcId: null, quirk: null, editingQuirkId: null };
   }
 
   function blankNpcDesignFields() {
@@ -6301,10 +6345,38 @@
     if (!Array.isArray(ui.design.mob.attacks) || !ui.design.mob.attacks.length) ui.design.mob.attacks = [FU.blankMobAttack()];
     if (!ui.design.npc) ui.design.npc = FU.blankNpcDraft();
     if (!ui.design.quirk) ui.design.quirk = FU.blankQuirkDraft();
+    if (!ui.design.editingQuirkId) ui.design.editingQuirkId = null;
   }
 
   function customMobs() {
     return Array.isArray(state.customMobs) ? state.customMobs : [];
+  }
+
+  function customQuirks() {
+    return Array.isArray(state.customQuirks) ? state.customQuirks : [];
+  }
+
+  function stateQuirkNames() {
+    return customQuirks().map(function (q) { return q.name; });
+  }
+
+  function normalizeHeroState(raw) {
+    return FU.normalizeHero(raw, stateQuirkNames());
+  }
+
+  function customQuirkByName(name) {
+    return customQuirks().filter(function (q) { return q.name === name; })[0] || null;
+  }
+
+  function quirkInfoByName(name) {
+    var q = FU.quirkByName.get(name);
+    if (q) return q;
+    var cq = customQuirkByName(name);
+    return cq ? FU.customQuirkEntry(cq) : null;
+  }
+
+  function customQuirkEntries() {
+    return customQuirks().map(function (q) { return FU.customQuirkEntry(q); });
   }
 
   function designId(kind, field) {
@@ -6651,13 +6723,15 @@
           });
       return designField('quirk', f[1], key, control, { span: long ? 2 : 0, hint: key === 'questions' ? '每行一个，2–5 个' : '' });
     }).join('');
+    var editing = !!ui.design.editingQuirkId;
     return '<section class="card design-form-card">' +
-      '<div class="card-head"><div><div class="card-kicker">QUIRK DRAFT</div><h2>起草自己的奇能</h2>' +
-      '<div class="card-note">这不是官方奇能条目；它只存在这个页面的草稿里，不会写进存档。写完点「复制奇能文本」，贴进战役笔记或发给团队过目。</div></div>' +
+      '<div class="card-head"><div><div class="card-kicker">QUIRK DRAFT</div><h2>起草自己的奇能' + (editing ? ' <span class="muted small">正在编辑已保存条目</span>' : '') + '</h2>' +
+      '<div class="card-note">这不是官方奇能条目。「保存为自创奇能」会写进这个浏览器的本地存档，之后能在英雄编辑器里勾选、出现在角色卡上；不保存的话只留在这个页面。也可以只复制文本，贴进战役笔记或发给团队过目。</div></div>' +
       '<div class="btn-group"><button class="btn btn-ghost btn-sm" type="button" data-action="design-quirk-new">' + icon('rotate') + '清空重写</button></div></div>' +
       '<div class="form-grid">' + fields + '</div>' +
       '<div class="design-form-actions">' +
-        '<button class="btn btn-primary" type="button" data-action="design-quirk-copy">' + icon('copy') + '复制奇能文本</button>' +
+        '<button class="btn btn-primary" type="button" data-action="design-quirk-save">' + icon('check') + (editing ? '更新自创奇能' : '保存为自创奇能') + '</button>' +
+        '<button class="btn btn-ghost" type="button" data-action="design-quirk-copy">' + icon('copy') + '复制奇能文本</button>' +
       '</div>' +
     '</section>';
   }
@@ -6716,13 +6790,39 @@
       (qs.length ? '<div class="quirk-preview-sec"><h4>引导问题</h4><ol class="quirk-questions">' + qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></div>' : '') +
       sec('核心机制', draft.mechanic) + sec('代价与限制', draft.cost) + sec('终局与成长', draft.ending) +
       warnHTML + panelHTML +
-      '<div class="card-note design-preview-hint">草稿只保存在这个页面里；复制文本后贴到你的战役笔记。量表的算法说明在左侧手册第 7 节。</div>' +
+      '<div class="card-note design-preview-hint">点「保存为自创奇能」会写进本地存档，可在英雄编辑器与角色卡使用；也可以只复制文本。量表的算法说明在左侧手册第 7 节。</div>' +
     '</section>';
+  }
+
+  function designSavedQuirksHTML() {
+    var list = customQuirks();
+    var hero = currentHero();
+    var head = '<div class="card-head"><div><div class="card-kicker">SAVED</div><h2>已保存的自创奇能 <span class="muted">' + list.length + '</span></h2>' +
+      '<div class="card-note">保存在这个浏览器的本地存档里。英雄编辑器的「奇能」页签能勾选它们；角色卡上会显示你写下的原文。</div></div></div>';
+    if (!list.length) {
+      return '<section class="card design-saved-card">' + head + '<div class="soft-empty">' + icon('sparkles') +
+        '<span>还没有保存过自创奇能。写完草稿后点「保存为自创奇能」，它会出现在这里。</span></div></section>';
+    }
+    return '<section class="card design-saved-card">' + head + '<div class="design-saved-list">' + list.map(function (q) {
+      var active = ui.design.editingQuirkId === q.id;
+      var qs = FU.quirkDraftQuestions(q.questions);
+      return '<div class="design-saved-item' + (active ? ' active' : '') + '">' +
+        '<button class="design-saved-open" type="button" data-action="design-quirk-edit" data-id="' + esc(q.id) + '">' +
+          '<span class="design-saved-name">' + esc(q.name) + '</span>' +
+          '<span class="design-saved-meta">自创 · ' + qs.length + ' 个引导问题' + (active ? ' · 正在编辑' : '') + '</span>' +
+        '</button>' +
+        '<div class="clock-actions">' +
+          '<button class="btn-icon" type="button" data-action="design-quirk-to-hero" data-id="' + esc(q.id) + '" aria-label="加入角色卡" title="' + (hero ? '加入当前角色卡：' + esc(hero.name) : '加入角色卡') + '">' + icon('star') + '</button>' +
+          '<button class="btn-icon" type="button" data-action="design-quirk-duplicate" data-id="' + esc(q.id) + '" aria-label="复制为草稿" title="复制为草稿">' + icon('copy') + '</button>' +
+          '<button class="btn-icon danger" type="button" data-action="design-quirk-delete" data-id="' + esc(q.id) + '" aria-label="删除" title="删除">' + icon('trash') + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div></section>';
   }
 
   function designQuirkColumnHTML() {
     var preview = '<div id="design-quirk-preview">' + quirkPreviewHTML() + '</div>';
-    return '<div class="design-main">' + quirkGuideHTML() + quirkDraftFormHTML() + '</div>' +
+    return '<div class="design-main">' + quirkGuideHTML() + quirkDraftFormHTML() + designSavedQuirksHTML() + '</div>' +
       '<div class="design-side">' + preview + '</div>';
   }
 
@@ -6791,7 +6891,7 @@
     var tabs = '<div class="tabs design-tabs" role="tablist">' +
       '<button class="tab' + (!isNpc && !isQuirk ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (!isNpc && !isQuirk ? 'true' : 'false') + '" data-action="design-tab" data-tab="mob">' + icon('swords') + '魔物<span class="tab-count">' + (D.bestiary.length + customMobs().length) + '</span></button>' +
       '<button class="tab' + (isNpc ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isNpc ? 'true' : 'false') + '" data-action="design-tab" data-tab="npc">' + icon('users') + 'NPC<span class="tab-count">' + (activeCampaign() ? activeCampaign().npcs.length : 0) + '</span></button>' +
-      '<button class="tab' + (isQuirk ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isQuirk ? 'true' : 'false') + '" data-action="design-tab" data-tab="quirk">' + icon('sparkles') + '奇能<span class="tab-count">' + FU.quirkList.length + '</span></button>' +
+      '<button class="tab' + (isQuirk ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isQuirk ? 'true' : 'false') + '" data-action="design-tab" data-tab="quirk">' + icon('sparkles') + '奇能<span class="tab-count">' + (FU.quirkList.length + customQuirks().length) + '</span></button>' +
     '</div>';
     var head = pageHead('DESIGN WORKSHOP', '设计工坊',
       '给自制魔物、NPC 和奇能打一张能直接用的草稿：魔物与 NPC 先照规则书同级样本起个底；奇能按官方 46 条的结构与护栏，写出你自己的版本。随机灵感只是起点，所有数字和描述都能改。', '');
@@ -7190,6 +7290,7 @@
     ensureDesignState();
     var reset = function () {
       ui.design.quirk = FU.blankQuirkDraft();
+      ui.design.editingQuirkId = null;
       renderPage();
       toast('已准备好一份空白奇能草稿。', 'info');
     };
@@ -7212,6 +7313,123 @@
     ui.compendium.search = '';
     ui.compendium.limit = 24;
     gotoPage('compendium');
+  });
+
+  onAction('design-quirk-save', function () {
+    ensureDesignState();
+    var draft = FU.normalizeQuirkDraft(ui.design.quirk);
+    if (!draft.name) {
+      toast('先给奇能起个名字，再保存。', 'warn');
+      var nameEl = $('#design-quirk-name');
+      if (nameEl) nameEl.focus();
+      return;
+    }
+    if (!Array.isArray(state.customQuirks)) state.customQuirks = [];
+    var list = state.customQuirks;
+    var editId = ui.design.editingQuirkId;
+    var existing = editId ? list.filter(function (q) { return q.id === editId; })[0] : null;
+    var conflict = FU.quirkByName.has(draft.name) || list.some(function (q) { return q.id !== editId && q.name === draft.name; });
+    if (conflict) {
+      toast('已经有同名的奇能（官方或自创）；换个名字，或在下方列表里编辑它。', 'warn');
+      return;
+    }
+    var saved = FU.normalizeCustomQuirk({
+      id: existing ? existing.id : undefined,
+      name: draft.name, concept: draft.concept, questions: draft.questions,
+      mechanic: draft.mechanic, cost: draft.cost, ending: draft.ending
+    });
+    if (existing) {
+      for (var i = 0; i < list.length; i++) if (list[i].id === editId) { list[i] = saved; break; }
+      if (existing.name !== saved.name) {
+        [state.heroes, state.heroLibrary].forEach(function (arr) {
+          (Array.isArray(arr) ? arr : []).forEach(function (h) {
+            if (!Array.isArray(h.quirks)) return;
+            h.quirks = h.quirks.map(function (n) { return n === existing.name ? saved.name : n; });
+          });
+        });
+      }
+    } else {
+      list.push(saved);
+    }
+    ui.design.editingQuirkId = saved.id;
+    ui.design.quirk = FU.normalizeQuirkDraft(saved);
+    commit((existing ? '自创奇能已更新：' : '自创奇能已保存：') + saved.name, 'success');
+  });
+
+  onAction('design-quirk-edit', function (el) {
+    var q = customQuirks().filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (!q) return;
+    ensureDesignState();
+    ui.design.tab = 'quirk';
+    ui.design.quirk = FU.normalizeQuirkDraft(q);
+    ui.design.editingQuirkId = q.id;
+    renderPage();
+    window.scrollTo(0, 0);
+  });
+
+  onAction('design-quirk-duplicate', function (el) {
+    var q = customQuirks().filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (!q) return;
+    ensureDesignState();
+    ui.design.tab = 'quirk';
+    var copy = FU.normalizeQuirkDraft(q);
+    copy.name = (copy.name + ' 副本').slice(0, 30);
+    ui.design.quirk = copy;
+    ui.design.editingQuirkId = null;
+    renderPage();
+    window.scrollTo(0, 0);
+    toast('已复制成草稿；保存后会成为一项独立的自创奇能。', 'info');
+  });
+
+  onAction('design-quirk-to-hero', function (el) {
+    var q = customQuirks().filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (!q) return;
+    var hero = currentHero();
+    if (!hero) {
+      toast('角色卡里还没有英雄；先在「英雄名册」新建或导入一张。', 'warn');
+      return;
+    }
+    if (!Array.isArray(hero.quirks)) hero.quirks = [];
+    if (hero.quirks.indexOf(q.name) >= 0) {
+      toast('「' + hero.name + '」的角色卡里已经有这项奇能了。', 'info');
+      return;
+    }
+    hero.quirks.push(q.name);
+    commit('已把自创奇能「' + q.name + '」加入角色卡：' + hero.name + '（奇能通常每位角色一项，正式团请和 GM 确认）', 'success');
+  });
+
+  onAction('design-quirk-delete', function (el) {
+    var id = el.dataset.id;
+    var q = customQuirks().filter(function (x) { return x.id === id; })[0];
+    if (!q) return;
+    var used = 0;
+    [state.heroes, state.heroLibrary].forEach(function (arr) {
+      (Array.isArray(arr) ? arr : []).forEach(function (h) {
+        if (Array.isArray(h.quirks) && h.quirks.indexOf(q.name) >= 0) used++;
+      });
+    });
+    openConfirm({
+      icon: 'trash',
+      danger: true,
+      title: '删除自创奇能？',
+      text: '「' + q.name + '」会从存档移除' + (used ? '，并从 ' + used + ' 张角色卡里摘下同名奇能' : '') + '。已经复制成文本的草稿不受影响。',
+      confirmLabel: '删除',
+      cancelLabel: '保留',
+      onConfirm: function () {
+        state.customQuirks = customQuirks().filter(function (x) { return x.id !== id; });
+        [state.heroes, state.heroLibrary].forEach(function (arr) {
+          (Array.isArray(arr) ? arr : []).forEach(function (h) {
+            if (Array.isArray(h.quirks)) h.quirks = h.quirks.filter(function (n) { return n !== q.name; });
+          });
+        });
+        if (ui.design && ui.design.editingQuirkId === id) ui.design.editingQuirkId = null;
+        if (ui.editor && Array.isArray(ui.editor.draft.quirks)) {
+          ui.editor.draft.quirks = ui.editor.draft.quirks.filter(function (n) { return n !== q.name; });
+        }
+        closeModal();
+        commit('已删除自创奇能：' + q.name, 'success');
+      }
+    });
   });
 
   /* --------------------------------- data --------------------------------- */
@@ -7248,7 +7466,7 @@
       '<p class="info-sub mt-12">导出文件只包含本机数据，不会上传到任何服务器。</p></div>';
     var library = Array.isArray(state.heroLibrary) ? state.heroLibrary : [];
     var libraryRows = library.map(function (entry) {
-      var lh = FU.normalizeHero(FU.clone(entry));
+      var lh = normalizeHeroState(FU.clone(entry));
       var ld = FU.deriveHero(lh);
       return '<div class="library-row">' + sigil(lh.name) +
         '<div class="library-info"><div class="library-main">' + esc(lh.name) + ' ' + tag('Lv.' + ld.level, 'gold') + '</div>' +
@@ -7287,6 +7505,18 @@
       '<div class="data-grid">' + saveCard + backupCard + libraryCard + scopeCard + '</div>';
   }
 
+  function mergeCustomQuirks(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    if (!Array.isArray(state.customQuirks)) state.customQuirks = [];
+    list.forEach(function (raw) {
+      var q = FU.normalizeCustomQuirk(raw);
+      if (FU.quirkByName.has(q.name)) return;
+      if (state.customQuirks.some(function (x) { return x.name === q.name; })) return;
+      if (state.customQuirks.some(function (x) { return x.id === q.id; })) q.id = FU.uid('cquirk');
+      state.customQuirks.push(q);
+    });
+  }
+
   function readHeroFile(file, then) {
     if (!file) return;
     var reader = new FileReader();
@@ -7296,6 +7526,7 @@
         toast(result.error || '这个文件不是可识别的角色文件。', 'error');
         return;
       }
+      mergeCustomQuirks(result.customQuirks);
       then(result.hero);
     };
     reader.onerror = function () {
@@ -7313,7 +7544,7 @@
     try {
       var now = new Date();
       var stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
-      var payload = FU.exportHero(hero);
+      var payload = FU.exportHero(hero, customQuirks());
       var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var link = document.createElement('a');
@@ -7337,7 +7568,7 @@
 
   function saveHeroToLibrary(hero) {
     if (!Array.isArray(state.heroLibrary)) state.heroLibrary = [];
-    var snapshot = FU.normalizeHero(FU.clone(hero));
+    var snapshot = normalizeHeroState(FU.clone(hero));
     var replaced = false;
     for (var i = 0; i < state.heroLibrary.length; i++) {
       if (state.heroLibrary[i].id === snapshot.id) {
@@ -7395,7 +7626,7 @@
     el.value = '';
     if (!file) return;
     readHeroFile(file, function (hero) {
-      var copy = FU.normalizeHero(FU.clone(hero));
+      var copy = normalizeHeroState(FU.clone(hero));
       copy.id = FU.uid('hero');
       state.heroes.push(copy);
       ui.selectedHeroId = copy.id;
@@ -7428,7 +7659,7 @@
   onAction('library-add', function (el) {
     var entry = findLibraryHero(el.getAttribute('data-hero-id') || '');
     if (!entry) return;
-    var result = FU.importHero({ format: FU.HERO_FILE_FORMAT, hero: entry });
+    var result = FU.importHero({ format: FU.HERO_FILE_FORMAT, hero: entry }, { quirkNames: stateQuirkNames() });
     if (!result.ok) {
       toast(result.error || '无法从角色库加入这位英雄。', 'error');
       return;
@@ -7589,8 +7820,10 @@
     var sheets = {};
     (state.heroes || []).forEach(function (hero) {
       try {
-        var clean = FU.normalizeHero(FU.clone(hero));
+        var clean = normalizeHeroState(FU.clone(hero));
         clean.notes = '';
+        var own = customQuirks().filter(function (q) { return (clean.quirks || []).indexOf(q.name) >= 0; });
+        if (own.length) clean.customQuirks = own;
         sheets[String(clean.id)] = clean;
       } catch (err) { /* skip malformed hero */ }
     });
