@@ -1073,6 +1073,89 @@ test('冲突中 HP 以英雄单位为准，归零倒下、回升复活并写日�
   eq(unit.alive, true);
 });
 
+test('设计工坊：自制魔物规范化、同级参考与 NPC 设计字段', function () {
+  const raw = {
+    name: '  自拟守夜犬  ', level: 999, species: '不存在的物种', description: 'x',
+    traits: ['先手', '先手', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'],
+    stats: { dex: 8, ins: 10, mig: 12, wlp: 6, hp: 9999, mp: -5, init: 99 },
+    def: 99, mdef: 99,
+    attacks: [
+      { name: '撕咬', attrs: ['MIG', 'BAD', 'DEX'], hitBonus: 99, hrBonus: 99, damageType: '地', description: '咬' },
+      { name: '扑击', attrs: [], hitBonus: 0, hrBonus: 9, damageType: '光', noDamage: true }
+    ],
+    spells: Array.from({ length: 14 }, function (_, i) { return '法术' + i; }),
+    otherActions: 'x'.repeat(900), specialRules: 'y'.repeat(1300)
+  };
+  const m = FU.normalizeCustomMob(raw);
+  eq(m.name, '自拟守夜犬');
+  eq(m.level, 99);
+  eq(m.species, data.species[0], '未知物种回退到资料里的第一个物种');
+  eq(m.custom, true);
+  eq(m.source, FU.CUSTOM_MOB_SOURCE);
+  eq(m.source, '自制 · 设计工坊');
+  eq(m.stats, { dex: 8, ins: 10, mig: 12, wlp: 6, hp: 999, crisis: 499, mp: 0, init: 40 });
+  eq(m.def, 30);
+  eq(m.mdef, 30);
+  eq(m.traits, ['先手', 'A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  eq(m.attacks.length, 2);
+  eq(m.attacks[0].attrs, ['MIG', 'DEX']);
+  eq(m.attacks[0].hitBonus, 20);
+  eq(m.attacks[0].hrBonus, 40);
+  eq(m.attacks[0].damageType, '土');
+  eq(m.attacks[0].noDamage, false);
+  eq(m.attacks[1].attrs, ['DEX', 'MIG']);
+  eq(m.attacks[1].noDamage, true);
+  eq(m.attacks[1].damageType, '');
+  eq(m.attacks[1].hrBonus, 0);
+  eq(m.spells.length, 12);
+  eq(m.otherActions.length, 800);
+  eq(m.specialRules.length, 1200);
+
+  const d = FU.normalizeCustomMob({});
+  eq(d.name, '未命名魔物');
+  eq(d.level, 5);
+  eq(d.stats, { dex: 8, ins: 8, mig: 8, wlp: 8, hp: 50, crisis: 25, mp: 40, init: 8 });
+  eq(d.attacks, []);
+
+  const unit = FU.createFoeUnit(m);
+  eq(unit.profiles.map(function (p) { return p.name; }), ['撕咬', '扑击']);
+  eq(unit.hp, 999);
+  eq(unit.init, 40);
+
+  const ref = FU.mobReference(5);
+  eq(ref.exact, true);
+  eq(ref.hp, [40, 70]);
+  eq(FU.mobReference(7).refLevel, 5, '没有 7 级样本时参考最近的 5 级');
+  const warns = FU.mobDesignWarnings(m);
+  assert(warns.some(function (w) { return w.indexOf('生命值') >= 0; }), '超界生命应给出设计提示');
+  const blankWarns = FU.mobDesignWarnings({ stats: { dex: 8, ins: 8, mig: 8, wlp: 8, hp: 50, mp: 40, init: 8 }, level: 5 });
+  eq(blankWarns.length, 1);
+  assert(blankWarns[0].indexOf('没有任何会造成伤害的攻击') >= 0, '空白魔物应提示没有任何会造成伤害的攻击');
+
+  const camp = FU.normalizeCampaign({ npcs: [
+    { name: '守夜人', design: { species: ' 人类 ', appearance: 'a', personality: '', voice: '', want: '', fear: '', secret: 's', relation: '', hook: '', extra: 'zz' } },
+    { name: '空洞', design: { species: ' ', appearance: '' } }
+  ] });
+  eq(camp.npcs[0].design.species, '人类');
+  eq(camp.npcs[0].design.secret, 's');
+  eq('extra' in camp.npcs[0].design, false);
+  eq(camp.npcs[1].design, undefined, '全空白的 NPC 设计不写入');
+  eq(FU.normalizeNpcDesign({ species: 'a'.repeat(400) }).species.length, 30, '种类截断到 30 字');
+  eq(FU.normalizeNpcDesign({ appearance: 'a'.repeat(400) }).appearance.length, 200);
+  eq(FU.normalizeNpcDesign({ secret: 'a'.repeat(400) }).secret.length, 240);
+  eq(FU.normalizeNpcDesign({}), null);
+  eq(FU.npcDesignSummary(camp.npcs[0].design).length > 0, true);
+
+  const st = FU.normalizeState({
+    customMobs: Array.from({ length: 201 }, function (_, i) { return { name: '甲' + i }; }),
+    campaigns: [{ npcs: [{ name: 'x', design: { species: '精灵' } }] }]
+  });
+  eq(st.customMobs.length, 200);
+  eq(st.customMobs[0].source, '自制 · 设计工坊');
+  eq(st.campaigns[0].npcs[0].design.species, '精灵');
+  eq(FU.normalizeState({}).customMobs, [], '旧存档自动补 customMobs');
+});
+
 console.log('\n========== 结果 ==========');
 console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
 process.exitCode = failed ? 1 : 0;

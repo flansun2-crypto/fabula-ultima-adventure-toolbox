@@ -1514,6 +1514,123 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
     display: block; padding: 24px; font-family: var(--font-serif); font-size: 16px; color: #333;
   }
 }
+
+/* ------------------------------ 设计工坊 ------------------------------ */
+.design-tabs { margin: 0 0 4px; }
+.design-grid {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 16px; align-items: start; margin-top: 14px;
+}
+.design-main, .design-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.design-side > div { position: sticky; top: 10px; min-width: 0; }
+.design-form-card, .design-saved-card { padding: 20px 22px; }
+.design-preview-card { background: var(--paper); }
+.design-preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 2px 0 4px; }
+.design-preview-name { margin: 0; font-family: var(--font-serif); font-size: 22px; line-height: 1.3; color: var(--forest-ink); overflow-wrap: anywhere; }
+.design-preview-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.design-preview-hint { margin-top: 10px; }
+.design-preview-note { margin-top: 8px; }
+.design-dice-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.design-die-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  background: var(--forest-pale); border: 1px solid rgba(74, 115, 97, .28);
+  color: var(--forest-ink); font-size: 11px; font-weight: 700;
+}
+.design-die-tag b { color: var(--forest-2); font-variant-numeric: tabular-nums; }
+.design-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.design-ref {
+  margin-top: 12px; padding: 11px 12px; border-radius: var(--radius-sm);
+  background: var(--paper-soft); border: 1px solid var(--line); font-size: 12px; color: var(--ink-soft);
+}
+.design-ref-head { font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.design-ref-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; }
+.design-warnings { margin-top: 12px; font-size: 12px; }
+.design-warnings ul { margin: 6px 0 0; padding-left: 18px; }
+.design-warnings li { margin: 1px 0; }
+.design-ok {
+  display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; padding: 9px 12px;
+  border-radius: var(--radius-sm); background: var(--ok-soft); border: 1px solid rgba(61, 122, 94, .25);
+  color: var(--ok); font-size: 12px; line-height: 1.6;
+}
+.design-ok .icon { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.design-section-title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  margin: 16px 0 8px; padding-top: 14px; border-top: 1px dashed var(--line);
+  font-family: var(--font-serif); font-size: 15px; font-weight: 600; color: var(--forest-ink);
+}
+.design-section-title small { font-family: var(--font-sans); font-weight: 400; }
+.design-dice-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.design-attacks { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.design-attack { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper-soft); }
+.design-attack-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.design-attack-no {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--forest-2);
+}
+.design-attack .form-grid { gap: 10px 12px; }
+.design-form-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 9px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.design-fold {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--paper);
+}
+.design-fold > summary {
+  display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  font-size: 12.5px; font-weight: 700; color: var(--forest-ink);
+}
+.design-fold > summary::-webkit-details-marker { display: none; }
+.design-fold > summary .icon { width: 14px; height: 14px; }
+.design-fold > summary .muted { font-weight: 400; }
+.design-fold[open] > summary { margin-bottom: 8px; }
+.design-fold .form-grid { margin-top: 8px; }
+.design-fold .card-note { margin-top: 4px; }
+.design-saved-list { display: flex; flex-direction: column; gap: 7px; }
+.design-saved-item {
+  display: flex; align-items: stretch; gap: 4px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--paper);
+}
+.design-saved-item.active { border-color: rgba(74, 115, 97, .55); background: var(--forest-pale); }
+.design-saved-open {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 7px 10px; border: 0; background: transparent; text-align: left; cursor: pointer;
+  font: inherit; color: inherit; border-radius: 10px;
+}
+.design-saved-open:hover { color: var(--forest-2); }
+.design-saved-open:focus-visible { outline: 2px solid var(--forest-3); outline-offset: -2px; }
+.design-saved-name {
+  max-width: 100%; font-size: 13px; font-weight: 700; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.design-saved-meta { font-size: 11px; color: var(--muted); }
+.design-saved-item .clock-actions { align-self: center; padding-right: 6px; }
+/* 战役 NPC 卡片里的设计细节 */
+.npc-design {
+  margin-top: 8px; padding: 8px 9px; border-radius: 10px;
+  background: var(--paper-soft); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.npc-design-row { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.55; }
+.npc-design-label {
+  flex: none; width: 4.4em; color: var(--forest-2); font-weight: 700; letter-spacing: .02em;
+}
+.npc-design-row.secret .npc-design-label { color: var(--wine); }
+.npc-design-row.secret .npc-design-value { color: var(--wine); }
+.npc-design-value { min-width: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+.npc-design-more { font-size: 11px; color: var(--muted); }
+.npc-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .design-grid { grid-template-columns: 1fr; }
+  .design-side > div { position: static; }
+  .design-form-card, .design-saved-card { padding: 15px 14px; }
+  .design-dice-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .design-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* ===== room-gm.css ===== */
 /* ==========================================================================
    网团控制台（GM 浮动抽屉）— 仅在通过房间服务打开时启用
@@ -4282,13 +4399,16 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       });
       (Array.isArray(r.npcs) ? r.npcs : []).forEach(function (x) {
         if (!x) return;
-        c.npcs.push({
+        const npc = {
           id: str(x.id) || uid('npc'),
           name: str(x.name).trim() || '未命名 NPC',
           role: str(x.role),
           note: str(x.note),
           visible: x.visible !== false
-        });
+        };
+        const design = normalizeNpcDesign(x.design);
+        if (design) npc.design = design;
+        c.npcs.push(npc);
       });
       (Array.isArray(r.sessions) ? r.sessions : []).forEach(function (x, i) {
         if (!x) return;
@@ -4327,7 +4447,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
         campaigns: [],
         activeCampaignId: null,
         combat: null,
-        history: []
+        history: [],
+        customMobs: []
       };
       const seenHeroes = new Set();
       (Array.isArray(r.heroes) ? r.heroes : []).forEach(function (h) {
@@ -4351,6 +4472,10 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       state.combat = r.combat ? normalizeCombat(r.combat) : null;
       state.history = (Array.isArray(r.history) ? r.history : [])
         .map(normalizeHistoryEntry).filter(Boolean).slice(0, 30);
+      (Array.isArray(r.customMobs) ? r.customMobs : []).slice(0, 200).forEach(function (m) {
+        if (!m || typeof m !== 'object') return;
+        state.customMobs.push(normalizeCustomMob(m));
+      });
       return state;
     }
 
@@ -4616,7 +4741,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
         campaigns: [clone(SEED_CAMPAIGN)],
         activeCampaignId: SEED_CAMPAIGN.id,
         combat: null,
-        history: []
+        history: [],
+        customMobs: []
       });
     }
 
@@ -4689,6 +4815,579 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       }
     ];
 
+    /* =========================================================
+       设计工坊 · 魔物与 NPC（自制内容，保存在存档里）
+       ========================================================= */
+    const CUSTOM_MOB_SOURCE = '自制 · 设计工坊';
+    const DW_ATTACK_ATTRS = ['DEX', 'INS', 'MIG', 'WLP'];
+    const MOB_STATUS_NAMES = ['眩晕', '愤怒', '中毒', '动摇', '缓慢', '虚弱'];
+
+    const MOB_ARCHETYPES = [
+      {
+        id: 'brute', name: '强袭型', clause: '，它喜欢从正面扑上来，把最重的一击留给最先靠近的人。',
+        weights: { DEX: 1.1, INS: 0.8, MIG: 1.5, WLP: 0.8 },
+        hpBias: 0.7, mpBias: 0.35, pairs: [['DEX', 'MIG'], ['MIG', 'MIG']],
+        dmg: ['物理'], hitBias: 0.6, hrBias: 0.85, attackBias: 0.6,
+        spellChance: 0.1, riderChance: 0.35, statuses: ['虚弱', '动摇', '眩晕'],
+        traits: ['强壮', '侵略性', '残忍', '勇敢', '沉重']
+      },
+      {
+        id: 'skirmisher', name: '游击型', clause: '，它不会在原地久留，总在试探中寻找最薄弱的那个角度。',
+        weights: { DEX: 1.5, INS: 1.1, MIG: 0.8, WLP: 0.8 },
+        hpBias: 0.25, mpBias: 0.4, pairs: [['DEX', 'DEX'], ['DEX', 'INS'], ['DEX', 'WLP']],
+        dmg: ['物理', '毒'], hitBias: 0.75, hrBias: 0.3, attackBias: 0.85,
+        spellChance: 0.2, riderChance: 0.5, statuses: ['中毒', '缓慢', '动摇'],
+        traits: ['迅捷', '狡猾', '警惕', '安静', '小型']
+      },
+      {
+        id: 'caster', name: '术士型', clause: '，它习惯站在战团后方，把元素和低语当成自己的武器。',
+        weights: { DEX: 0.8, INS: 1.4, MIG: 0.8, WLP: 1.5 },
+        hpBias: 0.2, mpBias: 0.9, pairs: [['INS', 'INS'], ['INS', 'WLP'], ['WLP', 'WLP']],
+        dmg: ['火', '冰', '风', '土', '光', '暗', '毒'], hitBias: 0.5, hrBias: 0.6, attackBias: 0.3,
+        spellChance: 0.85, riderChance: 0.5, statuses: ['眩晕', '动摇', '虚弱'],
+        traits: ['聪明', '博学', '神秘', '安静', '发光']
+      },
+      {
+        id: 'bulwark', name: '壁垒型', clause: '，它不急着取胜，而是先让整个战场慢下来。',
+        weights: { DEX: 0.8, INS: 0.9, MIG: 1.3, WLP: 1.2 },
+        hpBias: 0.95, mpBias: 0.5, pairs: [['MIG', 'MIG'], ['MIG', 'WLP'], ['DEX', 'MIG']],
+        dmg: ['物理', '土'], hitBias: 0.3, hrBias: 0.55, attackBias: 0.4,
+        spellChance: 0.25, riderChance: 0.35, statuses: ['缓慢', '动摇', '虚弱'],
+        traits: ['沉重', '强壮', '忠诚', '与地点绑定', '勇敢']
+      },
+      {
+        id: 'trickster', name: '诡术型', clause: '，它享受把对手的节奏一点点拆散的过程。',
+        weights: { DEX: 1.1, INS: 1.4, MIG: 0.7, WLP: 1.1 },
+        hpBias: 0.3, mpBias: 0.7, pairs: [['DEX', 'INS'], ['INS', 'WLP'], ['DEX', 'WLP']],
+        dmg: ['毒', '暗', '物理'], hitBias: 0.6, hrBias: 0.25, attackBias: 0.7,
+        spellChance: 0.5, riderChance: 0.75, statuses: ['眩晕', '动摇', '中毒', '缓慢'],
+        traits: ['狡猾', '调皮', '神秘', '受污染', '安静', '好奇']
+      }
+    ];
+
+    const MOB_OPENINGS = {
+      '野兽': '一只被饥饿和领地本能驱动的野兽，',
+      '构装体': '一具被旧指令驱动的构装体，',
+      '恶魔': '一个从裂隙边缘爬出来的恶魔，',
+      '元素生物': '一团没有固定形状的元素生物，',
+      '类人生物': '一名在荒野与城镇之间讨生活的类人生物，',
+      '魔兽': '一头不太符合常理的魔兽，',
+      '植物': '一株会走动的植物，',
+      '不死生物': '一个没有被安葬的不死生物，'
+    };
+
+    const MOB_NAME_POOL = {
+      '野兽': { prefixes: ['影鬃', '铁颚', '血纹', '雾牙', '苔背', '磷尾', '霜爪', '焦斑'], nouns: ['狼', '猫', '猎犬', '鬣狗', '熊', '狐', '野猪', '水獭'] },
+      '构装体': { prefixes: ['锈铁', '古铜', '青瓷', '断弦', '齿轮', '石纹', '锡心', '玻璃'], nouns: ['机偶', '守卫', '傀儡', '钟像', '甲士', '齿轮兽', '风铃', '桥灵'] },
+      '恶魔': { prefixes: ['低语', '灰烬', '紫瞳', '折角', '镣铐', '甜言', '裂隙', '暗焰'], nouns: ['使魔', '魔童', '堕影', '咒灵', '猎手', '仆从', '孽物', '骗子'] },
+      '元素生物': { prefixes: ['灰云', '盐晶', '风铃', '磁石', '岩浆', '霜花', '碎焰', '雾'], nouns: ['精灵', '幼体', '游鱼', '飞蛾', '种子', '旋风', '浪花', '灯灵'] },
+      '类人生物': { prefixes: ['红缨', '黑帆', '白榆', '铁砧', '灰隼', '长明', '断桥', '月桂'], nouns: ['佣兵', '斥候', '强盗', '卫兵', '猎人', '学徒', '祭司', '水手'] },
+      '魔兽': { prefixes: ['绒耳', '独角', '六足', '斑纹', '石壳', '夜鸣', '长须', '软翼'], nouns: ['兔', '鹿', '猫头鹰', '蜥蜴', '甲虫', '鹿角兽', '鼹鼠', '雀'] },
+      '植物': { prefixes: ['荆棘', '腐叶', '铜铃', '夜合', '猩红', '露珠', '枯藤', '月白'], nouns: ['藤蔓', '花苞', '菌群', '食人花', '树苗', '苔藓', '荆棘怪', '根须'] },
+      '不死生物': { prefixes: ['枯骨', '苍白', '腐朽', '无面', '铜甲', '钟楼', '残页', '黑纱'], nouns: ['骷髅', '行尸', '怨灵', '尸巫', '裹尸布', '幽影', '骸骨骑士', '尸傀'] }
+    };
+
+    const MOB_ATTACK_NAMES = {
+      '野兽': ['撕咬', '爪击', '扑倒', '尾扫', '冲撞', '低吼'],
+      '构装体': ['铁臂重击', '齿轮碾轧', '盾撞', '电弧脉冲', '锁链横扫', '机关射击'],
+      '恶魔': ['暗影爪', '低语侵蚀', '腐火球', '角撞', '诅咒凝视', '裂空斩'],
+      '元素生物': ['焰流喷吐', '冰晶射击', '风刃', '石拳', '雷弧', '浪涌'],
+      '类人生物': ['长剑斩', '短弓射击', '盾牌猛撞', '长矛突刺', '重锤挥砸', '匕首连刺'],
+      '魔兽': ['角突', '飞扑', '啄击', '卷尾拍打', '冲刺踏撞', '毒腺喷射'],
+      '植物': ['藤鞭抽击', '荆棘缠绞', '孢子喷散', '枝叶扑打', '根须缠绕', '酸液喷吐'],
+      '不死生物': ['枯爪挥击', '骨刃劈砍', '阴冷触碰', '锁链横扫', '骨矛投掷', '嘶吼震击']
+    };
+    const MOB_CASTER_ATTACKS = ['奥术冲击', '元素飞弹', '咒言穿刺', '魂火弹', '霜环爆裂', '暗影喷涌'];
+    const MOB_SPELL_IDEAS = ['崩岩回响', '寒雾壁垒', '血棘缠绕', '暮色低语', '熔火分歧', '风蚀陷阱', '幽光冲击', '腐朽祝福', '星屑落雨', '地脉震颤', '盐霜之拥', '雷光缚锁'];
+
+    const NPC_DESIGN_FIELDS = [
+      ['species', '种类'], ['appearance', '外貌'], ['personality', '性格'], ['voice', '说话方式'],
+      ['want', '想要'], ['fear', '害怕'], ['secret', '秘密'], ['relation', '关系'], ['hook', '钩子']
+    ];
+    const NPC_DESIGN_LIMITS = { species: 30, appearance: 200, personality: 180, voice: 160, want: 200, fear: 180, secret: 240, relation: 200, hook: 240 };
+    const NPC_NAME_POOL = {
+      surnames: ['陈', '林', '周', '苏', '沈', '顾', '陆', '叶', '唐', '许', '白', '秦'],
+      given: ['砚', '青禾', '栖迟', '若溪', '阿石', '小满', '景行', '照夜', '知微', '长风', '晚舟', '明烛']
+    };
+    const NPC_SPECIES = ['人类', '半精灵', '精灵', '矮人', '兽人', '龙裔', '妖灵', '其他'];
+    const NPC_LOOKS = [
+      '眼角有一道旧疤，笑起来的时候更明显。',
+      '常年披着一件洗得发白的斗篷，袖口缝着几枚铜扣。',
+      '手上总戴着半指皮手套，指甲修得很干净。',
+      '左耳缺了一小块，说话时会下意识用头发去遮。',
+      '个子不高但站得很稳，腰间挂着一串不知做什么用的钥匙。',
+      '肤色被风晒成深蜜色，笑起来露出一颗虎牙。',
+      '总是带着一股淡淡的墨水和旧书味。',
+      '穿得比镇上同阶层的人体面一点，但鞋底磨得很薄。',
+      '脖子上挂着一枚磨得发亮的木牌，上面刻着看不清的字。',
+      '眼神喜欢在别人说话时落到对方的手上。'
+    ];
+    const NPC_RELATIONS = [
+      '欠着镇上某户人家一个没能兑现的承诺。',
+      '和另一个镇子的旧识保持着不太频繁的书信往来。',
+      '曾在同一位雇主手下做事，对那段经历讳莫如深。',
+      '有一个在冒险者公会里说得上话的亲戚，但不太愿意动用这层关系。',
+      '和本地一家酒馆的老板是多年的老相识。',
+      '替某位不常露面的大人物办过一件小事，从此多了一笔说不清的人情债。'
+    ];
+
+    const NPC_ARCHETYPES = [
+      {
+        id: 'keeper', name: '守望者',
+        roles: ['守夜的更夫', '城门守卫', '关卡收费人'],
+        personalities: ['少言寡语，但答应的事一定做到', '多疑，习惯先观察再开口', '嘴上刻薄，心肠并不硬', '温和，却对规矩异常执拗'],
+        voices: ['说话慢，句子短，喜欢用“嗯”“行”收尾。', '声音低沉，习惯先清一下嗓子。', '措辞正式，像在念一份旧告示。'],
+        wants: ['想让镇子这个冬天平安过去', '想攒够钱把儿子送进公会学堂', '想查清三年前那场火灾的真相'],
+        fears: ['害怕夜里再去城墙上值守', '担心自己护不住信任他的人', '怕被人发现他私下收过钱'],
+        secrets: ['他认得那伙劫匪里的一张脸，却没敢报告。', '他欠了地下钱庄一笔钱，每个月都在还。', '他的巡逻路线其实是某个人教他这么排的。'],
+        hooks: ['凌晨巡逻时，他发现城门锁被人换过。', '他会请玩家帮忙把一封不敢署名的信送到城外。', '有人在他的更房里留下了半张烧焦的地图。'],
+        notes: ['只要不碰“守夜”的规矩，他其实很好说话。']
+      },
+      {
+        id: 'guide', name: '向导',
+        roles: ['山道向导', '渡口船夫', '商队引路人', '林间采药人'],
+        personalities: ['热情健谈，很会照顾陌生人', '精于计算，先谈价钱再谈交情', '随遇而安，什么事都不往心里去', '心思细，能从别人的话里听出真假'],
+        voices: ['语速快，爱讲路上的见闻。', '说话总带着笑，句尾像是要抛出个问题。', '不紧不慢，偶尔用“你瞧”起头。'],
+        wants: ['想换一条更安全的新路线', '想让商队别再克扣脚夫的钱', '想带弟弟离开这片山地'],
+        fears: ['害怕雨季封路，困在山上', '担心自己带的队伍里混进不该带的人', '怕再有人问他那条老路的事'],
+        secrets: ['那条“新路”其实通向一处塌方的旧矿。', '他收过另一伙人的钱，答应把商队带到某个岔口。', '他曾在山上走失七天，回来后就再也不提那几天。'],
+        hooks: ['他手里有一张画着三条岔路的地图，其中一条被朱砂圈了起来。', '他主动提出带路，但要求天黑前必须过河。', '他偷偷问玩家是否听说过某种只在山里开的花。'],
+        notes: ['收费公道，但不喜欢被压价。']
+      },
+      {
+        id: 'merchant', name: '商人',
+        roles: ['杂货铺老板', '行脚货郎', '当铺掌柜', '旧物贩子'],
+        personalities: ['笑眯眯的，心里把每一笔账都记得清清楚楚', '嘴上爱占便宜，真遇上事反而爽快', '谨慎胆小，做生意绝不越界', '眼光毒辣，一眼就能估出东西的来历'],
+        voices: ['说话热络，爱用“客官”“您瞧”招呼人。', '报价时声音压低，尾音带着试探。', '闲聊时什么都说，一谈价码就惜字如金。'],
+        wants: ['想把这批来路不明的货尽快出手', '想挤掉镇上另一家铺子的生意', '想给远行的女儿攒一笔嫁妆'],
+        fears: ['怕税吏来查账', '担心自己收的那件东西会招来灾祸', '怕老主顾们不来了'],
+        secrets: ['他卖的一批货是替强盗销的赃。', '他收藏着一件不该出现在这里的遗物。', '铺子的真正主人另有其人。'],
+        hooks: ['他主动压价卖出一件旧物，却不肯说清来路。', '他请玩家帮他“照看”一个不能放在店里的箱子。', '他悄悄打听有没有人见过某个特定的徽记。'],
+        notes: ['对熟客会多送一点添头。']
+      },
+      {
+        id: 'scholar', name: '学者',
+        roles: ['镇上的抄书匠', '旅行学者', '旧书商', '学院学生'],
+        personalities: ['专注到有些不通人情世故', '谦虚好学，对每个陌生人都充满好奇', '骄傲，听不得别人反驳他的结论', '表面随和，其实对学术争论寸步不让'],
+        voices: ['说话爱引经据典，常把“按记载”挂在嘴边。', '语速中等，讲到感兴趣处会突然变快。', '语气温和，但从不让自己的结论被含糊带过。'],
+        wants: ['想找到一份丢失的旧手稿', '想证明导师的结论是错的', '想弄清楚本地传说背后的真实历史'],
+        fears: ['怕自己的研究被夺走', '担心某本书里写的东西是真的', '怕被学院召回'],
+        secrets: ['他抄录的那份文献被他改过几行。', '他见过书里描述的某种生物，但不敢公开。', '他把一本禁书藏在了自己床板下面。'],
+        hooks: ['他请玩家帮忙辨认一份残页上的文字。', '他声称村里有人“见过书上写的东西”。', '他愿意出钱买回一本被撕坏的旧书。'],
+        notes: ['提对问题会让他打开话匣子。']
+      },
+      {
+        id: 'artisan', name: '工匠',
+        roles: ['铁匠', '木匠', '皮匠', '修钟表的'],
+        personalities: ['沉默，只在谈自己的手艺时话多', '脾气火爆，对做坏的东西零容忍', '好面子，不肯承认自己不会', '老实本分，对街坊有求必应'],
+        voices: ['话不多，句子短而直。', '一开口就离不开材料和工序。', '嗓门大，隔着半条街都能听见。'],
+        wants: ['想凑齐一份稀有材料', '想把自己的铺子传给徒弟', '想修好一件祖传的旧物'],
+        fears: ['怕战争断了原料来路', '担心徒弟会离开', '怕自己再也抡不动锤'],
+        secrets: ['他年轻时替人打过一批不该打的兵器。', '他手里的图纸是从别家铺子“看”来的。', '他修好过一件会自己动的东西，后来把它藏了起来。'],
+        hooks: ['他盯着玩家带来的某件装备看了很久。', '他缺一份材料，愿意用一件成品交换。', '他的学徒这两天突然不见了。'],
+        notes: ['带上像样的材料，他会认真对待。']
+      },
+      {
+        id: 'merc', name: '佣兵',
+        roles: ['护卫', '退役老兵', '赏金猎人', '哨卡队长'],
+        personalities: ['粗鲁直率，不喜欢拐弯抹角', '冷静克制，习惯先数清对方有几个人', '玩世不恭，用玩笑盖住警惕', '重义气，对同伴的承诺看得很重'],
+        voices: ['说话带着行伍腔，爱用“弟兄”“活儿”这样的词。', '嗓音沙哑，常夹着几句脏话。', '语气懒散，可一谈到价钱就利落起来。'],
+        wants: ['想攒够钱彻底金盆洗手', '想找到失散的旧部', '想给死去的同伴讨个说法'],
+        fears: ['怕再被派去那种有去无回的任务', '担心自己手里的情报是假的', '怕旧日仇家找上门'],
+        secrets: ['他曾经在关键时刻丢下过队伍。', '他现在接的活儿其实是在替强盗押货。', '他手里扣着一封没交上去的军令。'],
+        hooks: ['他正缺一个信得过的临时搭档。', '他认出玩家身上的某样东西，眼神变了。', '他要求玩家帮他看一眼山上到底有没有埋伏。'],
+        notes: ['谈钱要直接，别绕弯子。']
+      },
+      {
+        id: 'priest', name: '祭司',
+        roles: ['小礼拜堂的执事', '村里的草药婆婆', '巡行传道人', '守墓人'],
+        personalities: ['慈悲温和，对每个受苦的人都耐心', '虔诚到有些固执，认为事情非此即彼', '安静寡言，只在必要时开口', '看似冷淡，其实把每个人的难处都记在心里'],
+        voices: ['说话轻缓，喜欢用“孩子”“愿你平安”这类称呼。', '措辞庄重，爱引用祷词。', '声音温和，却能一句话让人安静下来。'],
+        wants: ['想让礼拜堂重新有人来', '想找到失踪的朝圣者', '想守住某个不该被打开的墓'],
+        fears: ['怕镇民彻底忘了旧日的约定', '担心自己在信仰上动摇了', '怕某个人的名字再被提起'],
+        secrets: ['他偷偷给不该祈祷的人祈祷过。', '他知道墓里埋的不是大家以为的那个人。', '他把一件遗物当作“圣物”供了起来。'],
+        hooks: ['他请求玩家在夜里陪他守一次灵。', '他提到某个坟头最近被人动过。', '他把一串旧钥匙交给了玩家，却说不出为什么。'],
+        notes: ['在他面前提“神”要小心用词。']
+      },
+      {
+        id: 'rogue', name: '游荡者',
+        roles: ['集市上的扒手', '跑腿的信差', '黑市中间人', '赌坊的常客'],
+        personalities: ['油嘴滑舌，三句话里有两句半在试探', '胆大心细，越危险的地方越想去', '冷漠自保，只信看得见的利益', '爱玩闹，但对说过的暗号很讲信用'],
+        voices: ['语速快，话里夹着黑话和隐喻。', '声音轻，喜欢压低了调子说话。', '说话时总在打量周围，很少正眼看人。'],
+        wants: ['想洗白身份重新做人', '想偷到那件大家都盯着的东西', '想带着妹妹离开这条街'],
+        fears: ['怕被老大灭口', '担心自己哪句话说漏了底', '怕那个追债的人再出现'],
+        secrets: ['他是某个团伙安在镇上的眼线。', '他偷的东西就藏在自己身上。', '他知道一条从地下水道出去的路。'],
+        hooks: ['他塞给玩家一个捡来的钱袋，里面东西不对劲。', '他说能打听到镇上的一个秘密，但要先付定金。', '他约玩家在深夜的巷口见面。'],
+        notes: ['别完全信他嘴上说的，留个心眼。']
+      }
+    ];
+
+    function normalizeCustomMob(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const sp = Array.isArray(data.species) ? data.species : [];
+      const species = sp.indexOf(str(r.species)) >= 0 ? str(r.species) : (sp[0] || '类人生物');
+      const st = r.stats && typeof r.stats === 'object' ? r.stats : {};
+      const hp = clamp(toInt(st.hp, 50), 1, 999);
+      let traits = [];
+      if (Array.isArray(r.traits)) {
+        r.traits.forEach(function (t) { const v = str(t).trim(); if (v && traits.indexOf(v) < 0) traits.push(v); });
+      } else {
+        str(r.traits).split(/[,，、\s]+/).forEach(function (t) { const v = t.trim(); if (v && traits.indexOf(v) < 0) traits.push(v); });
+      }
+      traits = traits.slice(0, 8);
+      const attacks = [];
+      (Array.isArray(r.attacks) ? r.attacks : []).forEach(function (a, i) {
+        if (!a || typeof a !== 'object') return;
+        const noDamage = !!a.noDamage;
+        let attrs = (Array.isArray(a.attrs) ? a.attrs : []).map(function (x) { return str(x).toUpperCase().trim(); }).filter(function (x) { return DW_ATTACK_ATTRS.indexOf(x) >= 0; });
+        if (!attrs.length) attrs = ['DEX', 'MIG'];
+        if (attrs.length === 1) attrs = [attrs[0], attrs[0]];
+        attrs = attrs.slice(0, 2);
+        let dtype = noDamage ? '' : str(a.damageType).trim();
+        if (!noDamage) {
+          if (dtype === '地') dtype = '土';
+          const ok = ['物理', '火', '冰', '风', '土', '毒', '光', '暗'];
+          if (ok.indexOf(dtype) < 0) dtype = '物理';
+        }
+        attacks.push({
+          name: str(a.name).trim() || ('攻击 ' + (i + 1)),
+          kind: 'basic', attrs: attrs,
+          hitBonus: clamp(toInt(a.hitBonus, 0), -9, 20),
+          hrBonus: noDamage ? 0 : clamp(toInt(a.hrBonus, 5), 0, 40),
+          damageType: dtype,
+          description: str(a.description).trim().slice(0, 300),
+          parsed: true, noDamage: noDamage
+        });
+      });
+      let spells = [];
+      if (Array.isArray(r.spells)) {
+        r.spells.forEach(function (s) { const v = str(s).trim(); if (v) spells.push(v.slice(0, 300)); });
+      } else {
+        str(r.spells).split(/\r?\n+/).forEach(function (s) { const v = s.trim(); if (v) spells.push(v.slice(0, 300)); });
+      }
+      spells = spells.slice(0, 12);
+      return {
+        id: str(r.id) || uid('cmob'),
+        name: str(r.name).trim().slice(0, 40) || '未命名魔物',
+        level: clamp(toInt(r.level, 5), 1, 99),
+        species: species,
+        page: '',
+        description: str(r.description).trim().slice(0, 600),
+        traits: traits,
+        stats: {
+          dex: dieVal(st.dex), ins: dieVal(st.ins), mig: dieVal(st.mig), wlp: dieVal(st.wlp),
+          hp: hp, crisis: Math.floor(hp / 2),
+          mp: clamp(toInt(st.mp, 40), 0, 999),
+          init: clamp(toInt(st.init, 8), -9, 40)
+        },
+        def: clamp(toInt(r.def, 0), 0, 30),
+        mdef: clamp(toInt(r.mdef, 0), 0, 30),
+        attacks: attacks.slice(0, 6),
+        spells: spells,
+        otherActions: str(r.otherActions).trim().slice(0, 800),
+        specialRules: str(r.specialRules).trim().slice(0, 1200),
+        source: CUSTOM_MOB_SOURCE,
+        custom: true
+      };
+    }
+
+    function normalizeNpcDesign(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const out = {};
+      let any = false;
+      NPC_DESIGN_FIELDS.forEach(function (f) {
+        const v = str(r[f[0]]).replace(/\s+/g, ' ').trim().slice(0, NPC_DESIGN_LIMITS[f[0]] || 200);
+        out[f[0]] = v;
+        if (v) any = true;
+      });
+      return any ? out : null;
+    }
+
+    function mobTraitsFor(species) {
+      const out = [];
+      bestiaryList.forEach(function (m) {
+        if (!m || m.species !== species) return;
+        (Array.isArray(m.traits) ? m.traits : []).forEach(function (t) {
+          const v = str(t).trim();
+          if (v && out.indexOf(v) < 0) out.push(v);
+        });
+      });
+      return out;
+    }
+
+    function dwRangeOf(list) {
+      let lo = Infinity, hi = -Infinity, any = false;
+      list.forEach(function (v) { if (typeof v === 'number' && isFinite(v)) { any = true; if (v < lo) lo = v; if (v > hi) hi = v; } });
+      return any ? [lo, hi] : null;
+    }
+
+    function mobReference(level) {
+      const want = clamp(toInt(level, 5), 1, 99);
+      const pool = bestiaryList.filter(function (m) { return m && m.stats; });
+      if (!pool.length) return null;
+      const levels = [];
+      pool.forEach(function (m) { const lv = toInt(m.level, 0); if (lv > 0 && levels.indexOf(lv) < 0) levels.push(lv); });
+      levels.sort(function (a, b) { return a - b; });
+      let refLevel = want;
+      let exact = levels.indexOf(want) >= 0;
+      if (!exact) {
+        refLevel = levels.reduce(function (best, lv) {
+          return best === null || Math.abs(lv - want) < Math.abs(best - want) ? lv : best;
+        }, null);
+      }
+      const group = pool.filter(function (m) { return toInt(m.level, 0) === refLevel; });
+      if (!group.length) return null;
+      const hits = [], hrs = [];
+      group.forEach(function (m) {
+        (m.attacks || []).forEach(function (a) {
+          if (!a || a.noDamage) return;
+          hits.push(toInt(a.hitBonus, 0));
+          hrs.push(toInt(a.hrBonus, 0));
+        });
+      });
+      const attrSums = group.map(function (m) { return dieVal(m.stats.dex) + dieVal(m.stats.ins) + dieVal(m.stats.mig) + dieVal(m.stats.wlp); });
+      const attrAvg = Math.round(attrSums.reduce(function (a, b) { return a + b; }, 0) / attrSums.length);
+      let attackCount = dwRangeOf(group.map(function (m) { return Array.isArray(m.attacks) ? m.attacks.length : 0; }));
+      if (attackCount && attackCount[0] < 1) attackCount[0] = 1;
+      return {
+        level: want, refLevel: refLevel, exact: exact, count: group.length,
+        hp: dwRangeOf(group.map(function (m) { return toInt(m.stats.hp, 0); })),
+        mp: dwRangeOf(group.map(function (m) { return toInt(m.stats.mp, 0); })),
+        init: dwRangeOf(group.map(function (m) { return toInt(m.stats.init, 0); })),
+        def: dwRangeOf(group.map(function (m) { return toInt(m.def, 0); })),
+        mdef: dwRangeOf(group.map(function (m) { return toInt(m.mdef, 0); })),
+        attrSum: attrAvg,
+        hit: dwRangeOf(hits), hr: dwRangeOf(hrs),
+        attackCount: attackCount,
+        examples: group.slice(0, 3).map(function (m) { return m.name; })
+      };
+    }
+
+    function mobDesignWarnings(mob) {
+      const out = [];
+      const m = normalizeCustomMob(mob);
+      const ref = mobReference(m.level);
+      if (!ref) return out;
+      const st = m.stats;
+      const check = function (label, val, range) {
+        if (!range) return;
+        if (val < range[0] || val > range[1]) out.push(label + ' ' + val + ' 超出同级参考（' + range[0] + '–' + range[1] + '）。');
+      };
+      check('生命值', st.hp, ref.hp);
+      check('精神值', st.mp, ref.mp);
+      check('先攻', st.init, ref.init);
+      check('物防', m.def, ref.def);
+      check('魔防', m.mdef, ref.mdef);
+      if (ref.attrSum) {
+        const sum = dieVal(st.dex) + dieVal(st.ins) + dieVal(st.mig) + dieVal(st.wlp);
+        if (Math.abs(sum - ref.attrSum) > 1) out.push('四属性骰总和为 ' + sum + '，同级参考为 ' + ref.attrSum + '。');
+      }
+      let hitLo = null, hitHi = null, hrLo = null, hrHi = null, damaged = 0;
+      (m.attacks || []).forEach(function (a) {
+        if (a.noDamage) return;
+        damaged += 1;
+        hitLo = hitLo == null ? a.hitBonus : Math.min(hitLo, a.hitBonus);
+        hitHi = hitHi == null ? a.hitBonus : Math.max(hitHi, a.hitBonus);
+        hrLo = hrLo == null ? a.hrBonus : Math.min(hrLo, a.hrBonus);
+        hrHi = hrHi == null ? a.hrBonus : Math.max(hrHi, a.hrBonus);
+      });
+      if (ref.hit && hitHi != null && (hitLo < ref.hit[0] || hitHi > ref.hit[1])) {
+        out.push('命中修正 ' + (hitLo === hitHi ? String(hitHi) : hitLo + '–' + hitHi) + ' 超出同级参考（' + ref.hit[0] + '–' + ref.hit[1] + '）。');
+      }
+      if (ref.hr && hrHi != null && (hrLo < ref.hr[0] || hrHi > ref.hr[1])) {
+        out.push('伤害加值 ' + (hrLo === hrHi ? String(hrHi) : hrLo + '–' + hrHi) + ' 超出同级参考（' + ref.hr[0] + '–' + ref.hr[1] + '）。');
+      }
+      if (!damaged) out.push('没有任何会造成伤害的攻击：冲突时它只能依赖状态、法术或特殊规则。');
+      return out;
+    }
+
+    function blankMobAttack() {
+      return { name: '', attrs: ['DEX', 'MIG'], hitBonus: 0, hrBonus: 5, damageType: '物理', description: '', noDamage: false };
+    }
+
+    function blankMobDraft() {
+      const sp = Array.isArray(data.species) ? data.species : [];
+      return {
+        name: '', level: 5, species: sp.indexOf('类人生物') >= 0 ? '类人生物' : (sp[0] || '类人生物'),
+        archetype: '', description: '', traits: '',
+        dex: 8, ins: 8, mig: 8, wlp: 8, hp: 50, mp: 40, init: 8, def: 1, mdef: 1,
+        attacks: [blankMobAttack()], spells: '', otherActions: '', specialRules: ''
+      };
+    }
+
+    function mobDraftFromMob(mob) {
+      const m = normalizeCustomMob(mob);
+      const st = m.stats;
+      return {
+        name: m.name, level: m.level, species: m.species, archetype: '', description: m.description,
+        traits: (m.traits || []).join('、'),
+        dex: st.dex, ins: st.ins, mig: st.mig, wlp: st.wlp, hp: st.hp, mp: st.mp, init: st.init,
+        def: m.def, mdef: m.mdef,
+        attacks: (m.attacks || []).map(function (a) {
+          return {
+            name: a.name, attrs: (a.attrs || ['DEX', 'MIG']).slice(), hitBonus: a.hitBonus, hrBonus: a.hrBonus,
+            damageType: a.damageType || '物理', description: a.description || '', noDamage: !!a.noDamage
+          };
+        }),
+        spells: (m.spells || []).join('\n'),
+        otherActions: m.otherActions || '', specialRules: m.specialRules || ''
+      };
+    }
+
+    function dwPick(list, rng) {
+      if (!Array.isArray(list) || !list.length) return undefined;
+      const r = typeof rng === 'function' ? rng() : Math.random();
+      return list[Math.max(0, Math.min(list.length - 1, Math.floor(clamp(r, 0, 0.999999) * list.length)))];
+    }
+
+    function dwRangeValue(range, bias, step, rng) {
+      if (!range) return null;
+      const lo = Math.ceil(range[0] / step) * step;
+      const hi = Math.floor(range[1] / step) * step;
+      if (hi < lo) return Math.round((range[0] + range[1]) / 2);
+      const target = lo + (hi - lo) * clamp(bias, 0, 1);
+      let v = Math.round(target / step) * step;
+      v += (dwPick([-1, 0, 1], rng) || 0) * step;
+      if (v < lo) v = lo;
+      if (v > hi) v = hi;
+      return v;
+    }
+
+    function dwAttrDiceFor(sum, weights, rng) {
+      const combos = [];
+      for (let a = 0; a < 4; a++) for (let b = a; b < 4; b++) for (let c = b; c < 4; c++) for (let d = c; d < 4; d++) {
+        const v = [DIE_STEPS[a], DIE_STEPS[b], DIE_STEPS[c], DIE_STEPS[d]];
+        if (v[0] + v[1] + v[2] + v[3] === sum) combos.push(v);
+      }
+      if (!combos.length) return { dex: 8, ins: 8, mig: 8, wlp: 8 };
+      const keys = ['dex', 'ins', 'mig', 'wlp'].slice().sort(function (x, y) {
+        return ((weights && weights[y]) || 1) - ((weights && weights[x]) || 1) || (rng() - 0.5);
+      });
+      const scored = combos.map(function (v) {
+        const desc = v.slice().sort(function (x, y) { return y - x; });
+        let s = 0;
+        for (let i = 0; i < 4; i++) s += desc[i] * ((weights && weights[keys[i]]) || 1);
+        return { desc: desc, s: s };
+      }).sort(function (x, y) { return y.s - x.s; });
+      const top = scored.slice(0, Math.min(4, scored.length));
+      const chosen = dwPick(top, rng).desc.slice();
+      const out = {};
+      for (let i = 0; i < 4; i++) out[keys[i]] = chosen[i];
+      return out;
+    }
+
+    function rollMobDraft(opts) {
+      const o = opts || {};
+      const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+      const level = clamp(toInt(o.level, 5), 1, 99);
+      const sp = Array.isArray(data.species) ? data.species : [];
+      const species = sp.indexOf(str(o.species)) >= 0 ? str(o.species) : (dwPick(sp, rng) || '类人生物');
+      const arch = MOB_ARCHETYPES.filter(function (a) { return a.id === o.archetype; })[0] || dwPick(MOB_ARCHETYPES, rng);
+      const ref = mobReference(level) || {};
+      const hp = dwRangeValue(ref.hp, arch.hpBias, 10, rng) || 50;
+      const mp = dwRangeValue(ref.mp, arch.mpBias, 5, rng) || 40;
+      const init = dwRangeValue(ref.init, 0.5, 1, rng) || 8;
+      const def = dwRangeValue(ref.def, 0.45, 1, rng);
+      const mdef = dwRangeValue(ref.mdef, 0.4, 1, rng);
+      const attrs = dwAttrDiceFor(ref.attrSum || 32, arch.weights, rng);
+      const count = dwRangeValue(ref.attackCount || [1, 2], arch.attackBias, 1, rng) || 1;
+      const attacks = [];
+      const usedNames = [];
+      const attackPool = (arch.id === 'caster' && rng() < 0.6) ? MOB_CASTER_ATTACKS : (MOB_ATTACK_NAMES[species] || MOB_ATTACK_NAMES['类人生物']);
+      for (let i = 0; i < Math.max(1, Math.min(6, count)); i++) {
+        const pair = dwPick(arch.pairs, rng) || ['DEX', 'MIG'];
+        let name = dwPick(attackPool, rng);
+        if (usedNames.indexOf(name) >= 0) name = name + '·' + (i === 0 ? '二式' : '复式');
+        usedNames.push(name);
+        const noDamage = arch.id === 'trickster' && i > 0 && rng() < 0.45;
+        const dmg = dwPick(arch.dmg, rng) || '物理';
+        const rider = (!noDamage && rng() < arch.riderChance) ? dwPick(arch.statuses, rng) : '';
+        const hit = dwRangeValue(ref.hit, arch.hitBias, 1, rng);
+        const hr = dwRangeValue(ref.hr, arch.hrBias, 1, rng);
+        let desc;
+        if (noDamage) desc = '不造成伤害，目标进入' + (rider || '动摇') + '状态。';
+        else desc = dmg + '属性伤害' + (rider ? '，且目标进入' + rider + '状态' : '') + '。';
+        attacks.push({
+          name: name, attrs: [pair[0], pair[1]],
+          hitBonus: hit == null ? 0 : hit,
+          hrBonus: noDamage ? 0 : (hr == null ? 5 : hr),
+          damageType: noDamage ? '' : dmg,
+          description: desc, noDamage: noDamage
+        });
+      }
+      const spells = [];
+      if (rng() < arch.spellChance) {
+        const sName = dwPick(MOB_SPELL_IDEAS, rng);
+        const elems = arch.dmg.filter(function (d) { return d !== '物理'; });
+        const elem = dwPick(elems.length ? elems : ['火'], rng);
+        const st = dwPick(arch.statuses, rng) || '眩晕';
+        const cost = dwPick([10, 15, 20], rng);
+        const bonus = level >= 15 ? 20 : 15;
+        spells.push(sName + ' · 【INS + WLP】 +1 · ' + cost + ' MP · 一个生物 · 瞬发。目标受到【HR + ' + bonus + '】' + elem + '属性伤害，且进入' + st + '状态。');
+      }
+      const pool = mobTraitsFor(species);
+      const prefs = (arch.traits || []).filter(function (t) { return pool.indexOf(t) >= 0; });
+      const traits = [];
+      for (let i = 0; i < prefs.length && traits.length < 2; i++) {
+        const t = dwPick(prefs, rng);
+        if (t && traits.indexOf(t) < 0) traits.push(t);
+      }
+      let guard = 0;
+      while (traits.length < 4 && guard < 30 && pool.length) {
+        guard++;
+        const t = dwPick(pool, rng);
+        if (t && traits.indexOf(t) < 0) traits.push(t);
+      }
+      const namePool = MOB_NAME_POOL[species] || MOB_NAME_POOL['类人生物'];
+      const name = dwPick(namePool.prefixes, rng) + dwPick(namePool.nouns, rng);
+      const opening = MOB_OPENINGS[species] || MOB_OPENINGS['类人生物'];
+      return {
+        name: name, level: level, species: species, archetype: arch.id,
+        description: opening.replace(/[，,]\s*$/, '') + arch.clause,
+        traits: traits.join('、'),
+        dex: attrs.dex, ins: attrs.ins, mig: attrs.mig, wlp: attrs.wlp,
+        hp: hp, mp: mp, init: init, def: def == null ? 0 : def, mdef: mdef == null ? 0 : mdef,
+        attacks: attacks, spells: spells.join('\n'), otherActions: '', specialRules: ''
+      };
+    }
+
+    function blankNpcDraft() {
+      return {
+        name: '', role: '', archetype: '', species: '', appearance: '', personality: '', voice: '',
+        want: '', fear: '', secret: '', relation: '', hook: '', note: ''
+      };
+    }
+
+    function rollNpcDraft(opts) {
+      const o = opts || {};
+      const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+      const arch = NPC_ARCHETYPES.filter(function (a) { return a.id === o.archetype; })[0] || dwPick(NPC_ARCHETYPES, rng);
+      const name = dwPick(NPC_NAME_POOL.surnames, rng) + dwPick(NPC_NAME_POOL.given, rng);
+      return {
+        name: name,
+        role: dwPick(arch.roles, rng) || '',
+        archetype: arch.id,
+        species: dwPick(NPC_SPECIES, rng) || '人类',
+        appearance: dwPick(NPC_LOOKS, rng) || '',
+        personality: dwPick(arch.personalities, rng) || '',
+        voice: dwPick(arch.voices, rng) || '',
+        want: dwPick(arch.wants, rng) || '',
+        fear: dwPick(arch.fears, rng) || '',
+        secret: dwPick(arch.secrets, rng) || '',
+        relation: dwPick(NPC_RELATIONS, rng) || '',
+        hook: dwPick(arch.hooks, rng) || '',
+        note: dwPick(arch.notes, rng) || ''
+      };
+    }
+
+    function npcDesignSummary(design) {
+      const d = normalizeNpcDesign(design);
+      if (!d) return [];
+      return NPC_DESIGN_FIELDS.filter(function (f) { return d[f[0]]; }).map(function (f) {
+        return { label: f[1], value: d[f[0]] };
+      });
+    }
+
     const api = {
       data: data,
       ATTRS: ATTRS, ATTR_KEYS: ATTR_KEYS, DIE_STEPS: DIE_STEPS,
@@ -4741,6 +5440,14 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       addCombatLog: addCombatLog, syncCombatToHeroes: syncCombatToHeroes,
       adjustHeroResource: adjustHeroResource,
       normalizeCampaign: normalizeCampaign, normalizeState: normalizeState,
+      CUSTOM_MOB_SOURCE: CUSTOM_MOB_SOURCE, MOB_STATUS_NAMES: MOB_STATUS_NAMES,
+      MOB_ARCHETYPES: MOB_ARCHETYPES, NPC_ARCHETYPES: NPC_ARCHETYPES, NPC_SPECIES: NPC_SPECIES,
+      NPC_DESIGN_FIELDS: NPC_DESIGN_FIELDS,
+      normalizeCustomMob: normalizeCustomMob, normalizeNpcDesign: normalizeNpcDesign,
+      mobReference: mobReference, mobTraitsFor: mobTraitsFor, mobDesignWarnings: mobDesignWarnings,
+      rollMobDraft: rollMobDraft, rollNpcDraft: rollNpcDraft,
+      blankMobDraft: blankMobDraft, blankMobAttack: blankMobAttack, blankNpcDraft: blankNpcDraft,
+      mobDraftFromMob: mobDraftFromMob, npcDesignSummary: npcDesignSummary,
       pushHistory: pushHistory, initialState: initialState
     };
     return api;
@@ -4773,6 +5480,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     { id: 'heroes', label: '英雄名册', icon: 'users' },
     { id: 'dice', label: '掷骰检定', icon: 'dice' },
     { id: 'combat', label: '冲突指挥', icon: 'swords' },
+    { id: 'design', label: '设计工坊', icon: 'sparkles' },
     { id: 'tavern', label: '冒险酒馆', icon: 'tavern', gmOnly: true },
     { id: 'campaign', label: 'GM 战役桌', icon: 'map' },
     { id: 'compendium', label: '资料库', icon: 'book' },
@@ -4844,6 +5552,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       editor: null,
       dice: makeDiceState(),
       combatSetup: null,
+      design: makeDesignState(),
     compendium: { tab: 'classes', search: '', school: 'all', kind: 'hero', species: 'all', gearKind: 'all', resourceClass: 'all', classSource: 'all', limit: 24 },
       lastSaved: 0,
       storageBroken: false,
@@ -5021,7 +5730,11 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
   function heroInCombat(heroId) {
     return !!(state.combat && state.combat.units.some(function (u) { return u.kind === 'hero' && u.refId === heroId; }));
   }
-  function mobById(id) { return D.bestiary.filter(function (m) { return m.id === id; })[0] || null; }
+  function mobById(id) {
+    var custom = (state.customMobs || []).filter(function (m) { return m.id === id; })[0];
+    if (custom) return custom;
+    return D.bestiary.filter(function (m) { return m.id === id; })[0] || null;
+  }
 
   /* ------------------------------- navigation ------------------------------ */
 
@@ -5061,6 +5774,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       case 'heroes': return renderHeroesPage();
       case 'dice': return renderDicePage();
       case 'combat': return renderCombatPage();
+      case 'design': return renderDesignPage();
       case 'tavern': return renderTavernPage();
       case 'campaign': return renderCampaignPage();
       case 'compendium': return renderCompendiumPage();
@@ -8647,7 +9361,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
   }
 
   function bestiaryForSelect() {
-    return D.bestiary.slice().sort(function (a, b) {
+    return (state.customMobs || []).concat(D.bestiary).sort(function (a, b) {
       return (a.level - b.level) || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
     });
   }
@@ -9867,7 +10581,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
   function blankCampaignItemDraft(camp, kind) {
     if (kind === 'clock') return { name: '', segments: '6', filled: '0', kind: 'goal', note: '', visible: false };
     if (kind === 'thread') return { name: '', detail: '', status: 'open', visible: false };
-    if (kind === 'npc') return { name: '', role: '', note: '', visible: false };
+    if (kind === 'npc') return { name: '', role: '', note: '', design: blankNpcDesignFields(), visible: false };
     return { no: String(nextSessionNumber(camp)), date: todayISO(), title: '', summary: '', visible: false };
   }
 
@@ -9876,7 +10590,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       return { name: item.name || '', segments: String(item.segments == null ? 6 : item.segments), filled: String(item.filled == null ? 0 : item.filled), kind: item.kind === 'danger' ? 'danger' : 'goal', note: item.note || '', visible: item.visible !== false };
     }
     if (kind === 'thread') return { name: item.name || '', detail: item.detail || '', status: item.status === 'closed' ? 'closed' : 'open', visible: item.visible !== false };
-    if (kind === 'npc') return { name: item.name || '', role: item.role || '', note: item.note || '', visible: item.visible !== false };
+    if (kind === 'npc') return { name: item.name || '', role: item.role || '', note: item.note || '', design: npcDesignFieldsFrom(item.design), visible: item.visible !== false };
     return { no: String(item.no == null ? 1 : item.no), date: item.date || todayISO(), title: item.title || '', summary: item.summary || '', visible: item.visible !== false };
   }
 
@@ -10035,12 +10749,15 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
             '<div class="clock-actions">' + campaignVisibilityButton('npc', npc) + campaignEditButtons('npc', npc.id) + '</div>' +
           '</div>' +
           (npc.note ? '<div class="npc-note">' + esc(npc.note) + '</div>' : '') +
+          npcDesignCardHTML(npc) +
+          '<div class="npc-foot"><button class="btn btn-ghost btn-sm" type="button" data-action="design-open-npc" data-id="' + esc(npc.id) + '">' +
+            icon('sparkles') + (npc.design ? '在工坊编辑设计' : '去设计工坊') + '</button></div>' +
         '</div>';
       }).join('') + '</div>';
     }
     var npcsCard = '<section class="card span-5">' +
       '<div class="card-head"><div><div class="card-kicker">CAST</div><h2>战役 NPC</h2>' +
-        '<div class="card-note">名字、身份与一条 GM 备注。</div></div>' +
+        '<div class="card-note">名字、身份与一条 GM 备注；想写得更细，可以进「设计工坊」。</div></div>' +
         campaignAddButton('npc', '添加 NPC') +
       '</div>' + npcsHTML +
     '</section>';
@@ -10123,11 +10840,30 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
         campaignFieldHTML('详情', 'detail', d.detail, { type: 'textarea', rows: 4, span: 2, placeholder: '玩家知道什么、猜到了什么，还缺哪一块拼图？' }) +
       '</div>';
     } else if (m.kind === 'npc') {
+      var dDesign = d.design && typeof d.design === 'object' ? d.design : {};
+      var npcDesignFields = FU.NPC_DESIGN_FIELDS.map(function (f) {
+        var key = f[0];
+        var opts = { placeholder: DESIGN_NPC_PLACEHOLDERS[key] || '' };
+        if (key === 'species') {
+          opts.type = 'select';
+          opts.options = [['', '（不设置）']].concat(FU.NPC_SPECIES.map(function (s) { return [s, s]; }));
+        } else if (DESIGN_NPC_LONG[key]) {
+          opts.type = 'textarea';
+          opts.rows = 2;
+          opts.span = 2;
+        }
+        return campaignFieldHTML(f[1], 'design.' + key, dDesign[key] || '', opts);
+      }).join('');
       body = '<div class="form-grid">' +
         campaignFieldHTML('姓名', 'name', d.name, { placeholder: '例如：玛尔塔婆婆' }) +
         campaignFieldHTML('身份', 'role', d.role, { placeholder: '例如：星落村的草药师' }) +
-        campaignFieldHTML('备注', 'note', d.note, { type: 'textarea', rows: 4, span: 2, placeholder: '外貌、说话方式、想要什么，或一句能让 GM 立刻想起他的话。' }) +
-      '</div>';
+        campaignFieldHTML('备注', 'note', d.note, { type: 'textarea', rows: 3, span: 2, placeholder: '外貌、说话方式、想要什么，或一句能让 GM 立刻想起他的话。' }) +
+      '</div>' +
+      '<details class="design-fold"' + (FU.npcDesignSummary(dDesign).length ? ' open' : '') + '><summary>' + icon('sparkles') +
+        ' 设计工坊 · 人物细节 <span class="muted">可选</span></summary>' +
+        '<div class="card-note">这些字段只保存在战役桌里；玩家桌只会看到姓名与身份。</div>' +
+        '<div class="form-grid">' + npcDesignFields + '</div>' +
+      '</details>';
     } else {
       body = '<div class="form-grid">' +
         campaignFieldHTML('编号', 'no', d.no, { type: 'number', min: 1, max: 9999 }) +
@@ -10273,7 +11009,14 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
   function updateCampaignItemField(el) {
     var m = ui.modal;
     if (!m || m.type !== 'campaign-item') return;
-    m.draft[el.dataset.field] = el.type === 'checkbox' ? !!el.checked : el.value;
+    var value = el.type === 'checkbox' ? !!el.checked : el.value;
+    var path = String(el.dataset.field || '').split('.');
+    var target = m.draft;
+    for (var i = 0; i < path.length - 1; i++) {
+      if (!target[path[i]] || typeof target[path[i]] !== 'object') target[path[i]] = {};
+      target = target[path[i]];
+    }
+    target[path[path.length - 1]] = value;
   }
   onInput('campaign-item-field', updateCampaignItemField);
   onChange('campaign-item-field', updateCampaignItemField);
@@ -10326,13 +11069,20 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       if (!npcName) { toast('请填写 NPC 的名字。', 'warn'); return; }
       var role = trimSlash(d.role);
       var npcNote = trimSlash(d.note);
+      var npcDesign = FU.normalizeNpcDesign(d.design);
       if (m.itemId) {
         item = findCampaignItem(camp, 'npc', m.itemId);
         if (!item) return;
         item.name = npcName; item.role = role; item.note = npcNote;
+        if (npcDesign) item.design = npcDesign; else delete item.design;
         item.visible = itemVisible;
       } else {
-        camp.npcs.push({ id: FU.uid('npc'), name: npcName, role: role, note: npcNote, visible: itemVisible });
+        item = { id: FU.uid('npc'), name: npcName, role: role, note: npcNote, visible: itemVisible };
+        if (npcDesign) item.design = npcDesign;
+        camp.npcs.push(item);
+      }
+      if (ui.design && ui.design.editingNpcId === item.id && ui.page !== 'design') {
+        ui.design.npc = npcDraftFromItem(item);
       }
       message = 'NPC 已保存：' + npcName;
     } else {
@@ -10418,7 +11168,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     if (tab === 'spells') return D.spells.length;
     if (tab === 'skills') return D.heroSkills.length + D.quirks.length;
     if (tab === 'gear') return D.equipment.length;
-    if (tab === 'bestiary') return D.bestiary.length;
+    if (tab === 'bestiary') return D.bestiary.length + (state.customMobs || []).length;
     if (tab === 'arcana') return D.arcana.length;
     if (tab === 'resources') return (D.resources || []).length;
     if (tab === 'rules') return FU.QUICK_RULES.length + FU.STATUS_DEFS.length + FU.OPPORTUNITIES.length;
@@ -10628,7 +11378,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     var traits = (m.traits || []).slice(0, 4).map(function (t) { return tag(esc(t), 'muted'); }).join('');
     return '<button class="entry-card mob-card" type="button" data-action="open-mob" data-mob-id="' + esc(m.id) + '">' +
       '<div class="entry-head"><div><div class="entry-name">' + esc(m.name) + '<span class="mob-level">Lv.' + m.level + '</span></div>' +
-      '<div class="entry-sub">' + esc(m.species || '魔物') + ' · 书页 ' + m.page + ' · ' + esc(m.source || '核心规则书') + '</div></div>' + icon('chevron') + '</div>' +
+      '<div class="entry-sub">' + esc(m.species || '魔物') + (m.page ? ' · 书页 ' + m.page : '') + ' · ' + esc(m.source || '核心规则书') + '</div></div>' + icon('chevron') + '</div>' +
       '<div class="mob-stats-row">' +
         '<div class="mob-stat"><span>生命</span><b>' + m.stats.hp + '</b></div>' +
         '<div class="mob-stat"><span>精神</span><b>' + m.stats.mp + '</b></div>' +
@@ -10722,7 +11472,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     }
     if (c.tab === 'bestiary') {
       var species = c.species || 'all';
-      list = D.bestiary.filter(function (m) {
+      list = bestiaryForSelect().filter(function (m) {
         if (species !== 'all' && m.species !== species) return false;
         var parts = [m.name, m.species, m.source || '核心规则书', m.description, cleanPrivate(m.specialRules), cleanPrivate(m.otherActions), (m.traits || []).join(' ')];
         (m.attacks || []).forEach(function (a) { parts.push(a.name, a.damageType, cleanPrivate(a.description)); });
@@ -10859,16 +11609,18 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
         esc(cleanPrivate(mob.specialRules)) + '</div></div>';
     }
     var active = !!state.combat;
+    var isCustom = !!mob.custom;
     var foot = '<span class="card-note">' + (active
       ? '当前有进行中的冲突；结束它之后才能把魔物加入下一场准备。'
       : '加入后会被放进冲突准备，默认是小兵；在那里可以改成精英或冠名。') + '</span>' +
       '<div class="btn-group"><button class="btn btn-ghost" type="button" data-action="modal-close">关闭</button>' +
+      (isCustom ? '<button class="btn btn-ghost" type="button" data-action="design-edit-mob" data-id="' + esc(mob.id) + '">' + icon('edit') + ' 在工坊编辑</button>' : '') +
       (active
         ? '<button class="btn btn-primary" type="button" disabled title="请先结束当前冲突">' + icon('plus') + ' 加入冲突准备</button>'
         : '<button class="btn btn-primary" type="button" data-action="mob-to-setup" data-mob-id="' + esc(mob.id) + '">' + icon('plus') + ' 加入冲突准备</button>') +
       '</div>';
-    return combatModalShell('mob-panel', 'BESTIARY · Lv.' + mob.level, esc(mob.name),
-      esc(mob.species || '魔物') + ' · 书页 ' + mob.page + ' · 资料来自' + esc(mob.source || '核心规则书'),
+    return combatModalShell('mob-panel', (isCustom ? 'DESIGN · Lv.' : 'BESTIARY · Lv.') + mob.level, esc(mob.name),
+      esc(mob.species || '魔物') + (mob.page ? ' · 书页 ' + mob.page : '') + ' · 资料来自' + esc(mob.source || '核心规则书'),
       body, foot);
   }
 
@@ -10952,6 +11704,754 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     persist();
     renderAll();
     toast('已把「' + mob.name + '」加入冲突准备。', 'success');
+  });
+
+  /* ----------------------------- design workshop ---------------------------- */
+
+  var DESIGN_LEVEL_OPTIONS = [[5, 'Lv.5'], [10, 'Lv.10'], [15, 'Lv.15'], [20, 'Lv.20']];
+  var DESIGN_DICE_OPTIONS = [['6', 'd6'], ['8', 'd8'], ['10', 'd10'], ['12', 'd12']];
+  var DESIGN_ATTR_OPTIONS = [['DEX', 'DEX（灵巧）'], ['INS', 'INS（洞察）'], ['MIG', 'MIG（力量）'], ['WLP', 'WLP（意志）']];
+  var DESIGN_DAMAGE_OPTIONS = [['物理', '物理'], ['火', '火'], ['冰', '冰'], ['风', '风'], ['土', '土'], ['毒', '毒'], ['光', '光'], ['暗', '暗']];
+  var DESIGN_NPC_PLACEHOLDERS = {
+    appearance: '一个让人记住的细节。',
+    personality: '一两种说话或做事的习惯。',
+    voice: '一句话就能进入角色的语气。',
+    want: '他明面上想要什么？',
+    fear: '他最怕失去或被发现什么？',
+    secret: '只给 GM 看：他藏着什么？',
+    relation: '和某个人、某个地方的牵连。',
+    hook: '他可能主动抛给玩家的线索或请求。'
+  };
+  var DESIGN_NPC_LONG = { appearance: 1, secret: 1, hook: 1 };
+  var DESIGN_DICE_ATTRS = [['DEX 灵巧', 'dex'], ['INS 洞察', 'ins'], ['MIG 力量', 'mig'], ['WLP 意志', 'wlp']];
+
+  function makeDesignState() {
+    return { tab: 'mob', mob: null, editingMobId: null, npc: null, editingNpcId: null };
+  }
+
+  function blankNpcDesignFields() {
+    var out = {};
+    FU.NPC_DESIGN_FIELDS.forEach(function (f) { out[f[0]] = ''; });
+    return out;
+  }
+
+  function npcDesignFieldsFrom(design) {
+    var src = design && typeof design === 'object' ? design : {};
+    var out = {};
+    FU.NPC_DESIGN_FIELDS.forEach(function (f) { out[f[0]] = src[f[0]] == null ? '' : String(src[f[0]]); });
+    return out;
+  }
+
+  function npcDraftFromItem(npc) {
+    var draft = FU.blankNpcDraft();
+    var design = FU.normalizeNpcDesign(npc && npc.design) || {};
+    draft.name = (npc && npc.name) || '';
+    draft.role = (npc && npc.role) || '';
+    draft.note = (npc && npc.note) || '';
+    FU.NPC_DESIGN_FIELDS.forEach(function (f) {
+      if (design[f[0]]) draft[f[0]] = design[f[0]];
+    });
+    return draft;
+  }
+
+  function ensureDesignState() {
+    if (!ui.design) ui.design = makeDesignState();
+    if (ui.design.tab !== 'npc') ui.design.tab = 'mob';
+    if (!ui.design.mob) ui.design.mob = FU.blankMobDraft();
+    if (!Array.isArray(ui.design.mob.attacks) || !ui.design.mob.attacks.length) ui.design.mob.attacks = [FU.blankMobAttack()];
+    if (!ui.design.npc) ui.design.npc = FU.blankNpcDraft();
+  }
+
+  function customMobs() {
+    return Array.isArray(state.customMobs) ? state.customMobs : [];
+  }
+
+  function designId(kind, field) {
+    return 'design-' + kind + '-' + String(field).replace(/[^a-zA-Z0-9_-]/g, '-');
+  }
+
+  function designCtrl(kind, tag, field, value, opts) {
+    opts = opts || {};
+    var id = designId(kind, field);
+    var ev = opts.ev === 'change' ? 'change' : 'input';
+    var data = ' data-' + ev + '="design-' + kind + '-field" data-field="' + esc(field) + '"';
+    if (tag === 'select') {
+      return '<select class="select" id="' + id + '"' + data + '>' + (opts.options || []).map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (String(value) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select>';
+    }
+    if (tag === 'textarea') {
+      return '<textarea class="textarea" id="' + id + '" rows="' + (opts.rows || 3) + '"' + data +
+        (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') +
+        (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '') + '>' + esc(value == null ? '' : value) + '</textarea>';
+    }
+    return '<input class="input" id="' + id + '" type="' + esc(opts.type || 'text') + '"' + data +
+      (opts.min != null ? ' min="' + opts.min + '"' : '') + (opts.max != null ? ' max="' + opts.max + '"' : '') +
+      (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') +
+      (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '') +
+      ' value="' + esc(value == null ? '' : value) + '">';
+  }
+
+  function designField(kind, label, field, control, opts) {
+    opts = opts || {};
+    return '<div class="field' + (opts.span === 2 ? ' span-2' : '') + '">' +
+      '<label class="field-label" for="' + designId(kind, field) + '">' + label +
+      (opts.hint ? '<small>' + esc(opts.hint) + '</small>' : '') + '</label>' + control + '</div>';
+  }
+
+  function mobAttackFormHTML(a, i) {
+    var base = 'attack-' + i + '-';
+    var attrs = Array.isArray(a.attrs) && a.attrs.length ? a.attrs : ['DEX', 'MIG'];
+    return '<div class="design-attack">' +
+      '<div class="design-attack-head"><span class="design-attack-no">攻击 ' + (i + 1) + '</span>' +
+        '<button class="btn-icon danger" type="button" data-action="design-mob-remove-attack" data-index="' + i + '" aria-label="删除这项攻击" title="删除这项攻击">' + icon('trash') + '</button></div>' +
+      '<div class="form-grid">' +
+        designField('mob', '名称', base + 'name', designCtrl('mob', 'input', base + 'name', a.name || '', { placeholder: '例如：尾扫', maxlength: 20 })) +
+        designField('mob', '命中修正', base + 'hitBonus', designCtrl('mob', 'number', base + 'hitBonus', a.hitBonus == null ? 0 : a.hitBonus, { min: -9, max: 20 })) +
+        designField('mob', '属性 ①', base + 'attr0', designCtrl('mob', 'select', base + 'attr0', attrs[0] || 'DEX', { options: DESIGN_ATTR_OPTIONS, ev: 'change' })) +
+        designField('mob', '属性 ②', base + 'attr1', designCtrl('mob', 'select', base + 'attr1', attrs[1] || 'MIG', { options: DESIGN_ATTR_OPTIONS, ev: 'change' })) +
+        designField('mob', 'HR 加值', base + 'hrBonus', designCtrl('mob', 'number', base + 'hrBonus', a.hrBonus == null ? 0 : a.hrBonus, { min: 0, max: 40 })) +
+        designField('mob', '伤害类型', base + 'damageType', designCtrl('mob', 'select', base + 'damageType', a.damageType || '物理', { options: DESIGN_DAMAGE_OPTIONS, ev: 'change' })) +
+      '</div>' +
+      '<label class="checkline"><input type="checkbox" data-change="design-mob-field" data-field="' + base + 'noDamage"' + (a.noDamage ? ' checked' : '') + '><span>不造成直接伤害</span></label>' +
+      designField('mob', '效果描述', base + 'description', designCtrl('mob', 'textarea', base + 'description', a.description || '', { rows: 2, placeholder: '例如：毒属性伤害，且目标进入虚弱状态。', maxlength: 300 })) +
+    '</div>';
+  }
+
+  function mobFormHTML() {
+    var d = ui.design.mob;
+    var speciesOptions = (D.species || []).map(function (s) { return [s, s]; });
+    var archOptions = [['', '随机（不指定）']].concat(FU.MOB_ARCHETYPES.map(function (a) { return [a.id, a.name]; }));
+    var editing = !!ui.design.editingMobId;
+    return '<section class="card design-form-card">' +
+      '<div class="card-head"><div><div class="card-kicker">MONSTER</div><h2>' + (editing ? '编辑魔物' : '设计一只魔物') + '</h2>' +
+        '<div class="card-note">先定等级与种类，点「随机灵感」得到一份同级草稿，再按你的战役逐项修改。保存后它会出现在资料库和冲突准备里。</div></div>' +
+        '<div class="btn-group"><button class="btn btn-ghost btn-sm" type="button" data-action="design-mob-roll">' + icon('rotate') + '随机灵感</button></div>' +
+      '</div>' +
+      '<div class="form-grid form-grid-3">' +
+        designField('mob', '名称', 'name', designCtrl('mob', 'input', 'name', d.name || '', { placeholder: '例如：霜爪野猪', maxlength: 40 }), { span: 2 }) +
+        designField('mob', '等级', 'level', designCtrl('mob', 'select', 'level', d.level, { options: DESIGN_LEVEL_OPTIONS, ev: 'change' })) +
+        designField('mob', '种类', 'species', designCtrl('mob', 'select', 'species', d.species, { options: speciesOptions, ev: 'change' })) +
+        designField('mob', '原型（用于随机灵感）', 'archetype', designCtrl('mob', 'select', 'archetype', d.archetype || '', { options: archOptions, ev: 'change' }), { span: 2, hint: '只影响草稿的倾向，不会写进卡里' }) +
+      '</div>' +
+      designField('mob', '描述', 'description', designCtrl('mob', 'textarea', 'description', d.description || '', { rows: 3, placeholder: '一两句话，让 GM 一读就能把这只魔物演出来。', maxlength: 600 })) +
+      designField('mob', '特质', 'traits', designCtrl('mob', 'input', 'traits', d.traits || '', { placeholder: '用、或空格分隔，例如：狡猾、迅捷、领地意识（最多 8 个）', maxlength: 120 })) +
+      '<div class="design-section-title">属性与防御</div>' +
+      '<div class="form-grid design-dice-row">' +
+        DESIGN_DICE_ATTRS.map(function (p) {
+          return designField('mob', p[0], p[1], designCtrl('mob', 'select', p[1], d[p[1]], { options: DESIGN_DICE_OPTIONS, ev: 'change' }));
+        }).join('') +
+      '</div>' +
+      '<div class="form-grid">' +
+        designField('mob', '生命值', 'hp', designCtrl('mob', 'number', 'hp', d.hp, { min: 1, max: 999 }), { hint: '危机值自动取一半' }) +
+        designField('mob', '精神值', 'mp', designCtrl('mob', 'number', 'mp', d.mp, { min: 0, max: 999 })) +
+        designField('mob', '先攻', 'init', designCtrl('mob', 'number', 'init', d.init, { min: -9, max: 40 })) +
+        designField('mob', '物防', 'def', designCtrl('mob', 'number', 'def', d.def, { min: 0, max: 30 })) +
+        designField('mob', '魔防', 'mdef', designCtrl('mob', 'number', 'mdef', d.mdef, { min: 0, max: 30 })) +
+      '</div>' +
+      '<div class="design-section-title">攻击 <small class="muted">最多 6 项；每项用两枚属性骰命中</small></div>' +
+      '<div class="design-attacks">' + d.attacks.map(function (a, i) { return mobAttackFormHTML(a, i); }).join('') + '</div>' +
+      (d.attacks.length < 6 ? '<button class="btn btn-ghost btn-sm" type="button" data-action="design-mob-add-attack">' + icon('plus') + '添加攻击</button>' : '') +
+      '<div class="design-section-title">法术、其他动作与特殊规则</div>' +
+      designField('mob', '法术（每行一条）', 'spells', designCtrl('mob', 'textarea', 'spells', d.spells || '', { rows: 3, placeholder: '例如：寒雾壁垒 【INS + WLP】 +1 15 MP 一个生物 瞬发。目标受到【HR + 15】冰属性伤害。' })) +
+      designField('mob', '其他动作', 'otherActions', designCtrl('mob', 'textarea', 'otherActions', d.otherActions || '', { rows: 2, placeholder: '非攻击性行动，例如移动、掩护、威吓。' })) +
+      designField('mob', '特殊规则', 'specialRules', designCtrl('mob', 'textarea', 'specialRules', d.specialRules || '', { rows: 3, placeholder: '被动能力、触发条件或阶段变化。' })) +
+      '<div class="design-form-actions">' +
+        '<button class="btn btn-primary" type="button" data-action="design-mob-save">' + icon('check') + (editing ? '保存修改' : '保存魔物') + '</button>' +
+        '<button class="btn btn-ghost" type="button" data-action="design-mob-new">' + icon('plus') + '新建草稿</button>' +
+        (editing ? '<button class="btn btn-ghost" type="button" data-action="design-mob-clear-edit">' + icon('x') + '退出编辑</button>' : '') +
+      '</div>' +
+    '</section>';
+  }
+
+  function rangeText(range) {
+    if (!range) return '—';
+    return range[0] === range[1] ? String(range[0]) : range[0] + '–' + range[1];
+  }
+
+  function designDraftToMob(draft) {
+    var d = draft || {};
+    return FU.normalizeCustomMob({
+      id: d.id,
+      name: d.name,
+      level: d.level,
+      species: d.species,
+      description: d.description,
+      traits: d.traits,
+      stats: { dex: d.dex, ins: d.ins, mig: d.mig, wlp: d.wlp, hp: d.hp, mp: d.mp, init: d.init },
+      def: d.def,
+      mdef: d.mdef,
+      attacks: d.attacks,
+      spells: d.spells,
+      otherActions: d.otherActions,
+      specialRules: d.specialRules
+    });
+  }
+
+  function mobPreviewHTML() {
+    var d = ui.design.mob;
+    var mob = designDraftToMob(d);
+    var st = mob.stats;
+    var warnings = FU.mobDesignWarnings(mob);
+    var ref = FU.mobReference(mob.level);
+    var diceTags = DESIGN_DICE_ATTRS.map(function (p) {
+      return '<span class="design-die-tag">' + p[0].split(' ')[0] + ' <b>d' + esc(st[p[1]]) + '</b></span>';
+    }).join('');
+    var traits = (mob.traits || []).map(function (t) { return tag(esc(t), 'muted'); }).join('');
+    var attacks = (mob.attacks || []).map(function (a) {
+      return '<div class="mob-action"><div class="mob-action-name"><span>' + esc(a.name) + '</span>' + mobAttackChipsHTML(a) + '</div>' +
+        (trimSlash(a.description) ? '<div class="mob-action-meta">' + esc(a.description) + '</div>' : '') + '</div>';
+    }).join('');
+    var body = '<div class="card-kicker">PREVIEW</div>' +
+      '<div class="design-preview-head"><h2 class="design-preview-name">' + esc(mob.name) + '</h2><span class="mob-level">Lv.' + mob.level + '</span></div>' +
+      '<div class="entry-sub">' + esc(mob.species) + ' · ' + esc(mob.source) + '</div>' +
+      (trimSlash(mob.description) ? '<div class="entry-desc">' + esc(mob.description) + '</div>' : '') +
+      '<div class="design-dice-tags">' + diceTags + '</div>' +
+      '<div class="design-stat-grid">' +
+        '<div class="mob-stat"><span>生命</span><b>' + st.hp + '</b></div>' +
+        '<div class="mob-stat"><span>危机</span><b>' + st.crisis + '</b></div>' +
+        '<div class="mob-stat"><span>精神</span><b>' + st.mp + '</b></div>' +
+        '<div class="mob-stat"><span>先攻</span><b>' + st.init + '</b></div>' +
+        '<div class="mob-stat"><span>物防</span><b>' + mob.def + '</b></div>' +
+        '<div class="mob-stat"><span>魔防</span><b>' + mob.mdef + '</b></div>' +
+      '</div>' +
+      (traits ? '<div class="entry-tags">' + traits + '</div>' : '') +
+      (attacks ? '<div class="mob-section"><h4>' + icon('swords') + '攻击</h4>' + attacks + '</div>' : '') +
+      (mob.spells.length ? '<div class="mob-section"><h4>' + icon('sparkles') + '法术</h4><ul class="rule-list">' + mob.spells.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (trimSlash(mob.otherActions) ? '<div class="mob-section"><h4>' + icon('scroll') + '其他动作</h4><div class="mob-rule">' + esc(mob.otherActions) + '</div></div>' : '') +
+      (trimSlash(mob.specialRules) ? '<div class="mob-section"><h4>' + icon('star') + '特殊规则</h4><div class="mob-rule">' + esc(mob.specialRules) + '</div></div>' : '');
+    var warnHTML = warnings.length
+      ? '<div class="alert alert-warn design-warnings"><div><b>与同级样本不同：</b><ul>' + warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div></div>'
+      : '<div class="design-ok">' + icon('check') + ' 与 Lv.' + (ref ? ref.refLevel : mob.level) + ' 样本范围一致（参考范围是粗略护栏，不是平衡评分）。</div>';
+    var refHTML = '';
+    if (ref) {
+      refHTML = '<div class="design-ref"><div class="design-ref-head">同级参考 · Lv.' + ref.refLevel + '（' + ref.count + ' 只样本）</div>' +
+        '<div class="design-ref-grid">' +
+          '<span>生命 ' + rangeText(ref.hp) + '</span>' +
+          '<span>精神 ' + rangeText(ref.mp) + '</span>' +
+          '<span>先攻 ' + rangeText(ref.init) + '</span>' +
+          '<span>物防 ' + rangeText(ref.def) + '</span>' +
+          '<span>魔防 ' + rangeText(ref.mdef) + '</span>' +
+          '<span>属性骰总和 ' + ref.attrSum + '</span>' +
+          '<span>命中 ' + rangeText(ref.hit) + '</span>' +
+          '<span>HR ' + rangeText(ref.hr) + '</span>' +
+          '<span>攻击数 ' + rangeText(ref.attackCount) + '</span>' +
+        '</div>' +
+        '<div class="card-note">样本：' + esc(ref.examples.join('、')) + (ref.count > ref.examples.length ? ' 等' : '') + '。范围只来自规则书样本；超出也不禁止，只是值得再看一眼。</div>' +
+      '</div>';
+    }
+    var joinBtn = ui.design.editingMobId
+      ? '<div class="design-preview-actions"><button class="btn btn-primary btn-sm" type="button" data-action="mob-to-setup" data-mob-id="' + esc(ui.design.editingMobId) + '">' + icon('plus') + '加入冲突准备</button><span class="card-note">使用已保存的版本</span></div>'
+      : '';
+    return '<section class="card design-preview-card">' + body + joinBtn + warnHTML + refHTML + '</section>';
+  }
+
+  function designSavedMobsHTML() {
+    var list = customMobs();
+    var head = '<div class="card-head"><div><div class="card-kicker">SAVED</div><h2>已保存的自制魔物 <span class="muted">' + list.length + '</span></h2>' +
+      '<div class="card-note">保存在这个浏览器的本地存档里；「资料库」和「冲突指挥 → 冲突准备」都能用到它们。</div></div></div>';
+    if (!list.length) {
+      return '<section class="card design-saved-card">' + head + '<div class="soft-empty">' + icon('sparkles') +
+        '<span>还没有自制魔物。写好一张卡并点「保存魔物」，它会出现在这里。</span></div></section>';
+    }
+    return '<section class="card design-saved-card">' + head + '<div class="design-saved-list">' + list.map(function (m) {
+      var active = ui.design.editingMobId === m.id;
+      return '<div class="design-saved-item' + (active ? ' active' : '') + '">' +
+        '<button class="design-saved-open" type="button" data-action="design-mob-edit" data-id="' + esc(m.id) + '">' +
+          '<span class="design-saved-name">' + esc(m.name) + '</span>' +
+          '<span class="design-saved-meta">Lv.' + m.level + ' · ' + esc(m.species) + (active ? ' · 正在编辑' : '') + '</span>' +
+        '</button>' +
+        '<div class="clock-actions">' +
+          '<button class="btn-icon" type="button" data-action="open-mob" data-mob-id="' + esc(m.id) + '" aria-label="打开魔物卡" title="打开魔物卡">' + icon('book') + '</button>' +
+          '<button class="btn-icon" type="button" data-action="design-mob-copy" data-id="' + esc(m.id) + '" aria-label="复制为草稿" title="复制为草稿">' + icon('copy') + '</button>' +
+          '<button class="btn-icon danger" type="button" data-action="design-mob-delete" data-id="' + esc(m.id) + '" aria-label="删除" title="删除">' + icon('trash') + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div></section>';
+  }
+
+  function designNpcColumnHTML() {
+    var camp = activeCampaign();
+    var d = ui.design.npc;
+    var speciesOptions = [['', '（不设置）']].concat(FU.NPC_SPECIES.map(function (s) { return [s, s]; }));
+    var archOptions = [['', '随机（不指定）']].concat(FU.NPC_ARCHETYPES.map(function (a) { return [a.id, a.name]; }));
+    var editing = !!ui.design.editingNpcId;
+    var designFields = FU.NPC_DESIGN_FIELDS.map(function (f) {
+      var key = f[0];
+      if (key === 'species') {
+        return designField('npc', f[1], key, designCtrl('npc', 'select', key, d.species || '', { options: speciesOptions, ev: 'change' }));
+      }
+      var long = !!DESIGN_NPC_LONG[key];
+      var control = designCtrl('npc', long ? 'textarea' : 'input', key, d[key] || '', {
+        rows: 2,
+        maxlength: 240,
+        placeholder: DESIGN_NPC_PLACEHOLDERS[key] || ''
+      });
+      return designField('npc', f[1], key, control, { span: long ? 2 : 0 });
+    }).join('');
+    var form = '<section class="card design-form-card">' +
+      '<div class="card-head"><div><div class="card-kicker">NPC</div><h2>' + (editing ? '编辑 NPC' : '设计一位 NPC') + '</h2>' +
+        '<div class="card-note">NPC 保存在当前战役里，和战役桌的 NPC 卡片是同一份数据；写好的细节可以直接带进下一场团。</div></div>' +
+        '<div class="btn-group"><button class="btn btn-ghost btn-sm" type="button" data-action="design-npc-roll">' + icon('rotate') + '随机灵感</button></div>' +
+      '</div>' +
+      '<div class="form-grid">' +
+        designField('npc', '姓名', 'name', designCtrl('npc', 'input', 'name', d.name || '', { placeholder: '例如：玛尔塔婆婆', maxlength: 30 })) +
+        designField('npc', '身份', 'role', designCtrl('npc', 'input', 'role', d.role || '', { placeholder: '例如：星落村的草药师', maxlength: 40 })) +
+        designField('npc', '原型（用于随机灵感）', 'archetype', designCtrl('npc', 'select', 'archetype', d.archetype || '', { options: archOptions, ev: 'change' }), { span: 2, hint: '只影响草稿的倾向，不会写进卡里' }) +
+      '</div>' +
+      '<div class="design-section-title">人物细节 <small class="muted">全部可选</small></div>' +
+      '<div class="form-grid">' + designFields + '</div>' +
+      designField('npc', 'GM 备注', 'note', designCtrl('npc', 'textarea', 'note', d.note || '', { rows: 3, placeholder: '一句能帮你在桌边立刻想起他的话。', maxlength: 600 })) +
+      '<div class="design-form-actions">' +
+        (camp
+          ? '<button class="btn btn-primary" type="button" data-action="design-npc-save">' + icon('check') + (editing ? '保存修改' : '保存到战役') + '</button>'
+          : '<button class="btn btn-primary" type="button" data-action="navigate" data-page="campaign">' + icon('map') + '先去创建战役</button>') +
+        '<button class="btn btn-ghost" type="button" data-action="design-npc-new">' + icon('plus') + '新建草稿</button>' +
+        (editing ? '<button class="btn btn-ghost" type="button" data-action="design-npc-clear-edit">' + icon('x') + '退出编辑</button>' : '') +
+      '</div>' +
+    '</section>';
+    var preview = '<div id="design-npc-preview">' + npcPreviewHTML() + '</div>';
+    var saved = designSavedNpcsHTML();
+    return '<div class="design-main">' + form + saved + '</div><div class="design-side">' + preview + '</div>';
+  }
+
+  function designMobColumnHTML() {
+    return '<div class="design-main">' + mobFormHTML() + designSavedMobsHTML() + '</div>' +
+      '<div class="design-side"><div id="design-mob-preview">' + mobPreviewHTML() + '</div></div>';
+  }
+
+  function npcPreviewHTML() {
+    var draft = ui.design.npc;
+    var design = FU.normalizeNpcDesign(draft) || {};
+    var rows = FU.NPC_DESIGN_FIELDS.filter(function (f) { return design[f[0]]; });
+    return '<section class="card design-preview-card">' +
+      '<div class="card-kicker">NPC PREVIEW</div>' +
+      '<div class="design-preview-head"><h2 class="design-preview-name">' + esc(trimSlash(draft.name) || '未命名 NPC') + '</h2></div>' +
+      (trimSlash(draft.role) ? '<div class="npc-role">' + esc(trimSlash(draft.role)) + '</div>' : '') +
+      (rows.length ? '<div class="npc-design">' + rows.map(function (f) {
+        return '<div class="npc-design-row' + (f[1] === '秘密' ? ' secret' : '') + '"><span class="npc-design-label">' + esc(f[1]) + '</span><span class="npc-design-value">' + esc(design[f[0]]) + '</span></div>';
+      }).join('') + '</div>' : '<div class="card-note">还没有人物细节。可以先点「随机灵感」生成一份草稿，再按你的战役改。</div>') +
+      (trimSlash(draft.note) ? '<div class="npc-note design-preview-note">' + esc(trimSlash(draft.note)) + '</div>' : '') +
+      '<div class="card-note design-preview-hint">NPC 设计与备注保存在当前战役的 NPC 条目里；玩家桌只会看到姓名与身份。</div>' +
+    '</section>';
+  }
+
+  function designSavedNpcsHTML() {
+    var camp = activeCampaign();
+    if (!camp) {
+      return '<section class="card design-saved-card"><div class="card-head"><div><div class="card-kicker">CAMPAIGN</div><h2>战役 NPC</h2></div></div>' +
+        '<div class="soft-empty">' + icon('map') + '<span>NPC 设计会保存在当前战役里。先到「GM 战役桌」创建一场战役，再回来写人物。</span>' +
+        '<button class="btn btn-ghost btn-sm mt-8" type="button" data-action="navigate" data-page="campaign">' + icon('map') + '去战役桌</button></div></section>';
+    }
+    var list = camp.npcs || [];
+    var head = '<div class="card-head"><div><div class="card-kicker">CAMPAIGN</div><h2>战役 NPC <span class="muted">' + list.length + '</span></h2>' +
+      '<div class="card-note">和 GM 战役桌的 NPC 列表是同一份；在任意一处编辑，另一处同步更新。</div></div>' +
+      campaignAddButton('npc', '添加 NPC') + '</div>';
+    if (!list.length) {
+      return '<section class="card design-saved-card">' + head + '<div class="soft-empty">' + icon('users') +
+        '<span>这场战役还没有 NPC。写下第一位，之后再回来继续给他添细节。</span></div></section>';
+    }
+    return '<section class="card design-saved-card">' + head + '<div class="design-saved-list">' + list.map(function (npc) {
+      var active = ui.design.editingNpcId === npc.id;
+      var designCount = FU.npcDesignSummary(npc.design).length;
+      return '<div class="design-saved-item' + (active ? ' active' : '') + '">' +
+        '<button class="design-saved-open" type="button" data-action="design-npc-edit" data-id="' + esc(npc.id) + '">' +
+          '<span class="design-saved-name">' + esc(npc.name) + '</span>' +
+          '<span class="design-saved-meta">' + (npc.role ? esc(npc.role) + ' · ' : '') + (designCount ? designCount + ' 项细节' : '尚无设计细节') + (active ? ' · 正在编辑' : '') + '</span>' +
+        '</button>' +
+        '<div class="clock-actions">' +
+          '<button class="btn-icon" type="button" data-action="campaign-item-edit" data-kind="npc" data-id="' + esc(npc.id) + '" aria-label="在战役桌弹窗里编辑" title="完整编辑">' + icon('edit') + '</button>' +
+          '<button class="btn-icon danger" type="button" data-action="design-npc-delete" data-id="' + esc(npc.id) + '" aria-label="删除" title="删除">' + icon('trash') + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div></section>';
+  }
+
+  function npcDesignCardHTML(npc) {
+    var rows = FU.npcDesignSummary(npc && npc.design);
+    if (!rows.length) return '';
+    var shown = rows.slice(0, 4);
+    return '<div class="npc-design">' + shown.map(function (r) {
+      return '<div class="npc-design-row' + (r.label === '秘密' ? ' secret' : '') + '"><span class="npc-design-label">' + esc(r.label) + '</span><span class="npc-design-value">' + esc(r.value) + '</span></div>';
+    }).join('') +
+      (rows.length > shown.length ? '<div class="npc-design-more">还有 ' + (rows.length - shown.length) + ' 项细节，在「设计工坊」或编辑里查看。</div>' : '') + '</div>';
+  }
+
+  function renderDesignPage() {
+    ensureDesignState();
+    var d = ui.design;
+    var isNpc = d.tab === 'npc';
+    var tabs = '<div class="tabs design-tabs" role="tablist">' +
+      '<button class="tab' + (!isNpc ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (!isNpc ? 'true' : 'false') + '" data-action="design-tab" data-tab="mob">' + icon('swords') + '魔物<span class="tab-count">' + (D.bestiary.length + customMobs().length) + '</span></button>' +
+      '<button class="tab' + (isNpc ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isNpc ? 'true' : 'false') + '" data-action="design-tab" data-tab="npc">' + icon('users') + 'NPC<span class="tab-count">' + (activeCampaign() ? activeCampaign().npcs.length : 0) + '</span></button>' +
+    '</div>';
+    var head = pageHead('DESIGN WORKSHOP', '设计工坊',
+      '给自制魔物和 NPC 打一张能直接用的草稿：先照规则书同级样本起个底，再按你的战役逐项改写。随机灵感只是起点，所有数字和描述都能改。', '');
+    return head + tabs + '<div class="design-grid">' + (isNpc ? designNpcColumnHTML() : designMobColumnHTML()) + '</div>';
+  }
+
+  function refreshDesignPreview() {
+    var mp = $('#design-mob-preview');
+    if (mp) mp.innerHTML = mobPreviewHTML();
+    var np = $('#design-npc-preview');
+    if (np) np.innerHTML = npcPreviewHTML();
+  }
+
+  function designCheckboxValue(el) { return !!el.checked; }
+
+  function updateDesignMobField(el) {
+    ensureDesignState();
+    var draft = ui.design.mob;
+    var key = el.dataset.field || '';
+    var value = el.type === 'checkbox' ? !!el.checked : el.value;
+    if (key.indexOf('attack-') === 0) {
+      var m = /^attack-(\d+)-(.+)$/.exec(key);
+      if (!m) return;
+      var atk = draft.attacks[Number(m[1])];
+      if (!atk) return;
+      var prop = m[2];
+      if (prop === 'attr0' || prop === 'attr1') {
+        if (!Array.isArray(atk.attrs)) atk.attrs = ['DEX', 'MIG'];
+        atk.attrs[prop === 'attr0' ? 0 : 1] = value;
+      } else if (prop === 'hitBonus' || prop === 'hrBonus') {
+        atk[prop] = value === '' ? 0 : (parseInt(value, 10) || 0);
+      } else if (prop === 'noDamage') {
+        atk.noDamage = !!value;
+      } else if (prop === 'name' || prop === 'description' || prop === 'damageType') {
+        atk[prop] = value;
+      }
+    } else if (key === 'level') {
+      draft.level = parseInt(value, 10) || 5;
+    } else if (key === 'dex' || key === 'ins' || key === 'mig' || key === 'wlp') {
+      draft[key] = parseInt(value, 10) || 8;
+    } else if (key === 'hp' || key === 'mp' || key === 'init' || key === 'def' || key === 'mdef') {
+      draft[key] = value === '' ? 0 : (parseInt(value, 10) || 0);
+    } else {
+      draft[key] = value;
+    }
+    refreshDesignPreview();
+  }
+
+  function updateDesignNpcField(el) {
+    ensureDesignState();
+    ui.design.npc[el.dataset.field || ''] = el.type === 'checkbox' ? !!el.checked : el.value;
+    refreshDesignPreview();
+  }
+
+  onInput('design-mob-field', updateDesignMobField);
+  onChange('design-mob-field', updateDesignMobField);
+  onInput('design-npc-field', updateDesignNpcField);
+  onChange('design-npc-field', updateDesignNpcField);
+
+  onAction('design-tab', function (el) {
+    ensureDesignState();
+    ui.design.tab = el.dataset.tab === 'npc' ? 'npc' : 'mob';
+    renderPage();
+  });
+
+  function designMobDraftDirty() {
+    var d = ui.design.mob || {};
+    return !!(ui.design.editingMobId || trimSlash(d.name) || trimSlash(d.description));
+  }
+
+  function designNpcDraftDirty() {
+    var d = ui.design.npc || {};
+    if (ui.design.editingNpcId) return true;
+    var any = trimSlash(d.name) || trimSlash(d.role) || trimSlash(d.note);
+    if (any) return true;
+    return FU.NPC_DESIGN_FIELDS.some(function (f) { return trimSlash(d[f[0]]); });
+  }
+
+  onAction('design-mob-roll', function () {
+    ensureDesignState();
+    var cur = ui.design.mob || {};
+    var apply = function () {
+      ui.design.mob = FU.rollMobDraft({ level: cur.level, species: cur.species, archetype: cur.archetype || '' });
+      ui.design.editingMobId = null;
+      renderPage();
+      toast('已生成一份同级草稿；它还没保存，改完再点「保存魔物」。', 'info');
+    };
+    if (designMobDraftDirty()) {
+      openConfirm({
+        icon: 'rotate',
+        title: '用随机灵感替换当前草稿？',
+        text: '草稿里没保存的修改会被替换。已经保存的自制魔物不受影响。',
+        confirmLabel: '替换草稿',
+        cancelLabel: '保留当前',
+        onConfirm: apply
+      });
+      return;
+    }
+    apply();
+  });
+
+  onAction('design-mob-new', function () {
+    ensureDesignState();
+    var reset = function () {
+      ui.design.mob = FU.blankMobDraft();
+      ui.design.editingMobId = null;
+      renderPage();
+      toast('已准备好一份空白草稿。', 'info');
+    };
+    if (designMobDraftDirty()) {
+      openConfirm({
+        icon: 'edit',
+        title: '新建魔物草稿？',
+        text: '当前草稿里没保存的修改会丢失。已保存的自制魔物不受影响。',
+        confirmLabel: '清空并新建',
+        cancelLabel: '保留当前',
+        onConfirm: reset
+      });
+      return;
+    }
+    reset();
+  });
+
+  onAction('design-mob-clear-edit', function () {
+    ensureDesignState();
+    ui.design.editingMobId = null;
+    renderPage();
+    toast('已退出编辑；现在保存会生成一只新的魔物。', 'info');
+  });
+
+  onAction('design-mob-add-attack', function () {
+    ensureDesignState();
+    if (ui.design.mob.attacks.length >= 6) {
+      toast('攻击最多 6 项；先删掉一项再添加。', 'warn');
+      return;
+    }
+    ui.design.mob.attacks.push(FU.blankMobAttack());
+    renderPage();
+  });
+
+  onAction('design-mob-remove-attack', function (el) {
+    ensureDesignState();
+    var idx = Number(el.dataset.index);
+    if (!isFinite(idx) || !ui.design.mob.attacks[idx]) return;
+    ui.design.mob.attacks.splice(idx, 1);
+    if (!ui.design.mob.attacks.length) ui.design.mob.attacks.push(FU.blankMobAttack());
+    renderPage();
+  });
+
+  onAction('design-mob-save', function () {
+    ensureDesignState();
+    var draft = ui.design.mob;
+    var name = trimSlash(draft.name);
+    if (!name) {
+      toast('先给魔物起个名字，再保存。', 'warn');
+      return;
+    }
+    var mob = designDraftToMob(draft);
+    mob.name = name.slice(0, 40);
+    var list = state.customMobs;
+    if (!Array.isArray(list)) list = state.customMobs = [];
+    var editId = ui.design.editingMobId;
+    var replaced = false;
+    if (editId) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === editId) {
+          mob.id = editId;
+          list[i] = mob;
+          replaced = true;
+          break;
+        }
+      }
+    }
+    if (!replaced) {
+      var dup = list.filter(function (m) { return m.name === mob.name; })[0];
+      if (dup) {
+        toast('已经有一只同名魔物了；换个名字，或在下方列表里编辑它。', 'warn');
+        return;
+      }
+      list.push(mob);
+    }
+    ui.design.editingMobId = mob.id;
+    ui.design.mob = FU.mobDraftFromMob(mob);
+    commit((replaced ? '魔物已更新：' : '魔物已保存：') + mob.name, 'success');
+  });
+
+  onAction('design-mob-edit', function (el) {
+    var mob = mobById(el.dataset.id);
+    if (!mob || !mob.custom) return;
+    ensureDesignState();
+    ui.design.tab = 'mob';
+    ui.design.mob = FU.mobDraftFromMob(mob);
+    ui.design.editingMobId = mob.id;
+    renderPage();
+    window.scrollTo(0, 0);
+  });
+
+  onAction('design-edit-mob', function (el) {
+    var mob = mobById(el.dataset.id);
+    if (!mob || !mob.custom) return;
+    ensureDesignState();
+    ui.design.tab = 'mob';
+    ui.design.mob = FU.mobDraftFromMob(mob);
+    ui.design.editingMobId = mob.id;
+    gotoPage('design');
+  });
+
+  onAction('design-mob-copy', function (el) {
+    var mob = mobById(el.dataset.id);
+    if (!mob || !mob.custom) return;
+    ensureDesignState();
+    ui.design.tab = 'mob';
+    ui.design.mob = FU.mobDraftFromMob(mob);
+    ui.design.mob.name = (trimSlash(mob.name) + ' 副本').slice(0, 40);
+    ui.design.editingMobId = null;
+    renderPage();
+    window.scrollTo(0, 0);
+    toast('已复制成草稿；保存后会成为独立的一只魔物。', 'info');
+  });
+
+  onAction('design-mob-delete', function (el) {
+    var id = el.dataset.id;
+    var mob = customMobs().filter(function (m) { return m.id === id; })[0];
+    if (!mob) return;
+    openConfirm({
+      icon: 'trash',
+      danger: true,
+      title: '删除自制魔物？',
+      text: '「' + mob.name + '」会从资料库、冲突准备和存档里移除；已经开始的冲突不受影响。',
+      confirmLabel: '删除',
+      cancelLabel: '保留',
+      onConfirm: function () {
+        state.customMobs = customMobs().filter(function (m) { return m.id !== id; });
+        if (ui.design && ui.design.editingMobId === id) ui.design.editingMobId = null;
+        closeModal();
+        commit('已删除自制魔物：' + mob.name, 'success');
+      }
+    });
+  });
+
+  onAction('design-npc-roll', function () {
+    ensureDesignState();
+    var apply = function () {
+      ui.design.npc = FU.rollNpcDraft({});
+      ui.design.editingNpcId = null;
+      renderPage();
+      toast('已生成一份 NPC 草稿；它还没保存，改完再点「保存到战役」。', 'info');
+    };
+    if (designNpcDraftDirty()) {
+      openConfirm({
+        icon: 'rotate',
+        title: '用随机灵感替换当前草稿？',
+        text: '草稿里没保存的修改会被替换。已经保存的 NPC 不受影响。',
+        confirmLabel: '替换草稿',
+        cancelLabel: '保留当前',
+        onConfirm: apply
+      });
+      return;
+    }
+    apply();
+  });
+
+  onAction('design-npc-new', function () {
+    ensureDesignState();
+    var reset = function () {
+      ui.design.npc = FU.blankNpcDraft();
+      ui.design.editingNpcId = null;
+      renderPage();
+      toast('已准备好一份空白 NPC 草稿。', 'info');
+    };
+    if (designNpcDraftDirty()) {
+      openConfirm({
+        icon: 'edit',
+        title: '新建 NPC 草稿？',
+        text: '当前 NPC 草稿里没保存的修改会丢失。已保存的人物不受影响。',
+        confirmLabel: '清空并新建',
+        cancelLabel: '保留当前',
+        onConfirm: reset
+      });
+      return;
+    }
+    reset();
+  });
+
+  onAction('design-npc-clear-edit', function () {
+    ensureDesignState();
+    ui.design.editingNpcId = null;
+    renderPage();
+    toast('已退出编辑；现在保存会新建一位 NPC。', 'info');
+  });
+
+  onAction('design-npc-save', function () {
+    ensureDesignState();
+    var draft = ui.design.npc;
+    var name = trimSlash(draft.name);
+    if (!name) {
+      toast('先给 NPC 起个名字，再保存。', 'warn');
+      return;
+    }
+    var camp = activeCampaign();
+    if (!camp) {
+      toast('请先到「GM 战役桌」创建一场战役；NPC 保存在战役里。', 'warn');
+      return;
+    }
+    var design = FU.normalizeNpcDesign(draft);
+    var role = trimSlash(draft.role);
+    var note = trimSlash(draft.note);
+    var npc = ui.design.editingNpcId ? findCampaignItem(camp, 'npc', ui.design.editingNpcId) : null;
+    var replaced = false;
+    if (npc) {
+      npc.name = name;
+      npc.role = role;
+      npc.note = note;
+      if (design) npc.design = design;
+      else delete npc.design;
+      replaced = true;
+    } else {
+      var dup = (camp.npcs || []).filter(function (n) { return n.name === name; })[0];
+      if (dup) {
+        toast('这场战役里已经有同名 NPC 了；换个名字，或在下方列表里编辑它。', 'warn');
+        return;
+      }
+      npc = { id: FU.uid('npc'), name: name, role: role, note: note, visible: false };
+      if (design) npc.design = design;
+      camp.npcs.push(npc);
+    }
+    ui.design.editingNpcId = npc.id;
+    ui.design.npc = npcDraftFromItem(npc);
+    commit((replaced ? 'NPC 已更新：' : 'NPC 已保存：') + name, 'success');
+  });
+
+  function openDesignNpc(id) {
+    var camp = activeCampaign();
+    if (!camp) {
+      toast('请先创建一场战役。', 'warn');
+      return;
+    }
+    var npc = findCampaignItem(camp, 'npc', id);
+    if (!npc) return;
+    ensureDesignState();
+    ui.design.tab = 'npc';
+    ui.design.npc = npcDraftFromItem(npc);
+    ui.design.editingNpcId = npc.id;
+    gotoPage('design');
+  }
+
+  onAction('design-npc-edit', function (el) { openDesignNpc(el.dataset.id); });
+  onAction('design-open-npc', function (el) { openDesignNpc(el.dataset.id); });
+
+  onAction('design-npc-delete', function (el) {
+    var camp = activeCampaign();
+    if (!camp) return;
+    var npc = findCampaignItem(camp, 'npc', el.dataset.id);
+    if (!npc) return;
+    openConfirm({
+      icon: 'trash',
+      danger: true,
+      title: '删除 NPC？',
+      text: '「' + npc.name + '」会从当前战役和设计工坊里移除。',
+      confirmLabel: '删除',
+      cancelLabel: '保留',
+      onConfirm: function () {
+        camp.npcs = (camp.npcs || []).filter(function (n) { return n.id !== npc.id; });
+        if (ui.design && ui.design.editingNpcId === npc.id) ui.design.editingNpcId = null;
+        closeModal();
+        commit('已删除 NPC：' + npc.name, 'success');
+      }
+    });
   });
 
   /* --------------------------------- data --------------------------------- */

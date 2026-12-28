@@ -1494,3 +1494,120 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
     display: block; padding: 24px; font-family: var(--font-serif); font-size: 16px; color: #333;
   }
 }
+
+/* ------------------------------ 设计工坊 ------------------------------ */
+.design-tabs { margin: 0 0 4px; }
+.design-grid {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 16px; align-items: start; margin-top: 14px;
+}
+.design-main, .design-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.design-side > div { position: sticky; top: 10px; min-width: 0; }
+.design-form-card, .design-saved-card { padding: 20px 22px; }
+.design-preview-card { background: var(--paper); }
+.design-preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 2px 0 4px; }
+.design-preview-name { margin: 0; font-family: var(--font-serif); font-size: 22px; line-height: 1.3; color: var(--forest-ink); overflow-wrap: anywhere; }
+.design-preview-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.design-preview-hint { margin-top: 10px; }
+.design-preview-note { margin-top: 8px; }
+.design-dice-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.design-die-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  background: var(--forest-pale); border: 1px solid rgba(74, 115, 97, .28);
+  color: var(--forest-ink); font-size: 11px; font-weight: 700;
+}
+.design-die-tag b { color: var(--forest-2); font-variant-numeric: tabular-nums; }
+.design-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.design-ref {
+  margin-top: 12px; padding: 11px 12px; border-radius: var(--radius-sm);
+  background: var(--paper-soft); border: 1px solid var(--line); font-size: 12px; color: var(--ink-soft);
+}
+.design-ref-head { font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.design-ref-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; }
+.design-warnings { margin-top: 12px; font-size: 12px; }
+.design-warnings ul { margin: 6px 0 0; padding-left: 18px; }
+.design-warnings li { margin: 1px 0; }
+.design-ok {
+  display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; padding: 9px 12px;
+  border-radius: var(--radius-sm); background: var(--ok-soft); border: 1px solid rgba(61, 122, 94, .25);
+  color: var(--ok); font-size: 12px; line-height: 1.6;
+}
+.design-ok .icon { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.design-section-title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  margin: 16px 0 8px; padding-top: 14px; border-top: 1px dashed var(--line);
+  font-family: var(--font-serif); font-size: 15px; font-weight: 600; color: var(--forest-ink);
+}
+.design-section-title small { font-family: var(--font-sans); font-weight: 400; }
+.design-dice-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.design-attacks { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.design-attack { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper-soft); }
+.design-attack-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.design-attack-no {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--forest-2);
+}
+.design-attack .form-grid { gap: 10px 12px; }
+.design-form-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 9px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.design-fold {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--paper);
+}
+.design-fold > summary {
+  display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  font-size: 12.5px; font-weight: 700; color: var(--forest-ink);
+}
+.design-fold > summary::-webkit-details-marker { display: none; }
+.design-fold > summary .icon { width: 14px; height: 14px; }
+.design-fold > summary .muted { font-weight: 400; }
+.design-fold[open] > summary { margin-bottom: 8px; }
+.design-fold .form-grid { margin-top: 8px; }
+.design-fold .card-note { margin-top: 4px; }
+.design-saved-list { display: flex; flex-direction: column; gap: 7px; }
+.design-saved-item {
+  display: flex; align-items: stretch; gap: 4px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--paper);
+}
+.design-saved-item.active { border-color: rgba(74, 115, 97, .55); background: var(--forest-pale); }
+.design-saved-open {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 7px 10px; border: 0; background: transparent; text-align: left; cursor: pointer;
+  font: inherit; color: inherit; border-radius: 10px;
+}
+.design-saved-open:hover { color: var(--forest-2); }
+.design-saved-open:focus-visible { outline: 2px solid var(--forest-3); outline-offset: -2px; }
+.design-saved-name {
+  max-width: 100%; font-size: 13px; font-weight: 700; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.design-saved-meta { font-size: 11px; color: var(--muted); }
+.design-saved-item .clock-actions { align-self: center; padding-right: 6px; }
+/* 战役 NPC 卡片里的设计细节 */
+.npc-design {
+  margin-top: 8px; padding: 8px 9px; border-radius: 10px;
+  background: var(--paper-soft); border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.npc-design-row { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.55; }
+.npc-design-label {
+  flex: none; width: 4.4em; color: var(--forest-2); font-weight: 700; letter-spacing: .02em;
+}
+.npc-design-row.secret .npc-design-label { color: var(--wine); }
+.npc-design-row.secret .npc-design-value { color: var(--wine); }
+.npc-design-value { min-width: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+.npc-design-more { font-size: 11px; color: var(--muted); }
+.npc-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .design-grid { grid-template-columns: 1fr; }
+  .design-side > div { position: static; }
+  .design-form-card, .design-saved-card { padding: 15px 14px; }
+  .design-dice-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .design-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

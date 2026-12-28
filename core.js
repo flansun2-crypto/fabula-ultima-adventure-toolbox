@@ -1673,13 +1673,16 @@
       });
       (Array.isArray(r.npcs) ? r.npcs : []).forEach(function (x) {
         if (!x) return;
-        c.npcs.push({
+        const npc = {
           id: str(x.id) || uid('npc'),
           name: str(x.name).trim() || '未命名 NPC',
           role: str(x.role),
           note: str(x.note),
           visible: x.visible !== false
-        });
+        };
+        const design = normalizeNpcDesign(x.design);
+        if (design) npc.design = design;
+        c.npcs.push(npc);
       });
       (Array.isArray(r.sessions) ? r.sessions : []).forEach(function (x, i) {
         if (!x) return;
@@ -1718,7 +1721,8 @@
         campaigns: [],
         activeCampaignId: null,
         combat: null,
-        history: []
+        history: [],
+        customMobs: []
       };
       const seenHeroes = new Set();
       (Array.isArray(r.heroes) ? r.heroes : []).forEach(function (h) {
@@ -1742,6 +1746,10 @@
       state.combat = r.combat ? normalizeCombat(r.combat) : null;
       state.history = (Array.isArray(r.history) ? r.history : [])
         .map(normalizeHistoryEntry).filter(Boolean).slice(0, 30);
+      (Array.isArray(r.customMobs) ? r.customMobs : []).slice(0, 200).forEach(function (m) {
+        if (!m || typeof m !== 'object') return;
+        state.customMobs.push(normalizeCustomMob(m));
+      });
       return state;
     }
 
@@ -2007,7 +2015,8 @@
         campaigns: [clone(SEED_CAMPAIGN)],
         activeCampaignId: SEED_CAMPAIGN.id,
         combat: null,
-        history: []
+        history: [],
+        customMobs: []
       });
     }
 
@@ -2080,6 +2089,579 @@
       }
     ];
 
+    /* =========================================================
+       设计工坊 · 魔物与 NPC（自制内容，保存在存档里）
+       ========================================================= */
+    const CUSTOM_MOB_SOURCE = '自制 · 设计工坊';
+    const DW_ATTACK_ATTRS = ['DEX', 'INS', 'MIG', 'WLP'];
+    const MOB_STATUS_NAMES = ['眩晕', '愤怒', '中毒', '动摇', '缓慢', '虚弱'];
+
+    const MOB_ARCHETYPES = [
+      {
+        id: 'brute', name: '强袭型', clause: '，它喜欢从正面扑上来，把最重的一击留给最先靠近的人。',
+        weights: { DEX: 1.1, INS: 0.8, MIG: 1.5, WLP: 0.8 },
+        hpBias: 0.7, mpBias: 0.35, pairs: [['DEX', 'MIG'], ['MIG', 'MIG']],
+        dmg: ['物理'], hitBias: 0.6, hrBias: 0.85, attackBias: 0.6,
+        spellChance: 0.1, riderChance: 0.35, statuses: ['虚弱', '动摇', '眩晕'],
+        traits: ['强壮', '侵略性', '残忍', '勇敢', '沉重']
+      },
+      {
+        id: 'skirmisher', name: '游击型', clause: '，它不会在原地久留，总在试探中寻找最薄弱的那个角度。',
+        weights: { DEX: 1.5, INS: 1.1, MIG: 0.8, WLP: 0.8 },
+        hpBias: 0.25, mpBias: 0.4, pairs: [['DEX', 'DEX'], ['DEX', 'INS'], ['DEX', 'WLP']],
+        dmg: ['物理', '毒'], hitBias: 0.75, hrBias: 0.3, attackBias: 0.85,
+        spellChance: 0.2, riderChance: 0.5, statuses: ['中毒', '缓慢', '动摇'],
+        traits: ['迅捷', '狡猾', '警惕', '安静', '小型']
+      },
+      {
+        id: 'caster', name: '术士型', clause: '，它习惯站在战团后方，把元素和低语当成自己的武器。',
+        weights: { DEX: 0.8, INS: 1.4, MIG: 0.8, WLP: 1.5 },
+        hpBias: 0.2, mpBias: 0.9, pairs: [['INS', 'INS'], ['INS', 'WLP'], ['WLP', 'WLP']],
+        dmg: ['火', '冰', '风', '土', '光', '暗', '毒'], hitBias: 0.5, hrBias: 0.6, attackBias: 0.3,
+        spellChance: 0.85, riderChance: 0.5, statuses: ['眩晕', '动摇', '虚弱'],
+        traits: ['聪明', '博学', '神秘', '安静', '发光']
+      },
+      {
+        id: 'bulwark', name: '壁垒型', clause: '，它不急着取胜，而是先让整个战场慢下来。',
+        weights: { DEX: 0.8, INS: 0.9, MIG: 1.3, WLP: 1.2 },
+        hpBias: 0.95, mpBias: 0.5, pairs: [['MIG', 'MIG'], ['MIG', 'WLP'], ['DEX', 'MIG']],
+        dmg: ['物理', '土'], hitBias: 0.3, hrBias: 0.55, attackBias: 0.4,
+        spellChance: 0.25, riderChance: 0.35, statuses: ['缓慢', '动摇', '虚弱'],
+        traits: ['沉重', '强壮', '忠诚', '与地点绑定', '勇敢']
+      },
+      {
+        id: 'trickster', name: '诡术型', clause: '，它享受把对手的节奏一点点拆散的过程。',
+        weights: { DEX: 1.1, INS: 1.4, MIG: 0.7, WLP: 1.1 },
+        hpBias: 0.3, mpBias: 0.7, pairs: [['DEX', 'INS'], ['INS', 'WLP'], ['DEX', 'WLP']],
+        dmg: ['毒', '暗', '物理'], hitBias: 0.6, hrBias: 0.25, attackBias: 0.7,
+        spellChance: 0.5, riderChance: 0.75, statuses: ['眩晕', '动摇', '中毒', '缓慢'],
+        traits: ['狡猾', '调皮', '神秘', '受污染', '安静', '好奇']
+      }
+    ];
+
+    const MOB_OPENINGS = {
+      '野兽': '一只被饥饿和领地本能驱动的野兽，',
+      '构装体': '一具被旧指令驱动的构装体，',
+      '恶魔': '一个从裂隙边缘爬出来的恶魔，',
+      '元素生物': '一团没有固定形状的元素生物，',
+      '类人生物': '一名在荒野与城镇之间讨生活的类人生物，',
+      '魔兽': '一头不太符合常理的魔兽，',
+      '植物': '一株会走动的植物，',
+      '不死生物': '一个没有被安葬的不死生物，'
+    };
+
+    const MOB_NAME_POOL = {
+      '野兽': { prefixes: ['影鬃', '铁颚', '血纹', '雾牙', '苔背', '磷尾', '霜爪', '焦斑'], nouns: ['狼', '猫', '猎犬', '鬣狗', '熊', '狐', '野猪', '水獭'] },
+      '构装体': { prefixes: ['锈铁', '古铜', '青瓷', '断弦', '齿轮', '石纹', '锡心', '玻璃'], nouns: ['机偶', '守卫', '傀儡', '钟像', '甲士', '齿轮兽', '风铃', '桥灵'] },
+      '恶魔': { prefixes: ['低语', '灰烬', '紫瞳', '折角', '镣铐', '甜言', '裂隙', '暗焰'], nouns: ['使魔', '魔童', '堕影', '咒灵', '猎手', '仆从', '孽物', '骗子'] },
+      '元素生物': { prefixes: ['灰云', '盐晶', '风铃', '磁石', '岩浆', '霜花', '碎焰', '雾'], nouns: ['精灵', '幼体', '游鱼', '飞蛾', '种子', '旋风', '浪花', '灯灵'] },
+      '类人生物': { prefixes: ['红缨', '黑帆', '白榆', '铁砧', '灰隼', '长明', '断桥', '月桂'], nouns: ['佣兵', '斥候', '强盗', '卫兵', '猎人', '学徒', '祭司', '水手'] },
+      '魔兽': { prefixes: ['绒耳', '独角', '六足', '斑纹', '石壳', '夜鸣', '长须', '软翼'], nouns: ['兔', '鹿', '猫头鹰', '蜥蜴', '甲虫', '鹿角兽', '鼹鼠', '雀'] },
+      '植物': { prefixes: ['荆棘', '腐叶', '铜铃', '夜合', '猩红', '露珠', '枯藤', '月白'], nouns: ['藤蔓', '花苞', '菌群', '食人花', '树苗', '苔藓', '荆棘怪', '根须'] },
+      '不死生物': { prefixes: ['枯骨', '苍白', '腐朽', '无面', '铜甲', '钟楼', '残页', '黑纱'], nouns: ['骷髅', '行尸', '怨灵', '尸巫', '裹尸布', '幽影', '骸骨骑士', '尸傀'] }
+    };
+
+    const MOB_ATTACK_NAMES = {
+      '野兽': ['撕咬', '爪击', '扑倒', '尾扫', '冲撞', '低吼'],
+      '构装体': ['铁臂重击', '齿轮碾轧', '盾撞', '电弧脉冲', '锁链横扫', '机关射击'],
+      '恶魔': ['暗影爪', '低语侵蚀', '腐火球', '角撞', '诅咒凝视', '裂空斩'],
+      '元素生物': ['焰流喷吐', '冰晶射击', '风刃', '石拳', '雷弧', '浪涌'],
+      '类人生物': ['长剑斩', '短弓射击', '盾牌猛撞', '长矛突刺', '重锤挥砸', '匕首连刺'],
+      '魔兽': ['角突', '飞扑', '啄击', '卷尾拍打', '冲刺踏撞', '毒腺喷射'],
+      '植物': ['藤鞭抽击', '荆棘缠绞', '孢子喷散', '枝叶扑打', '根须缠绕', '酸液喷吐'],
+      '不死生物': ['枯爪挥击', '骨刃劈砍', '阴冷触碰', '锁链横扫', '骨矛投掷', '嘶吼震击']
+    };
+    const MOB_CASTER_ATTACKS = ['奥术冲击', '元素飞弹', '咒言穿刺', '魂火弹', '霜环爆裂', '暗影喷涌'];
+    const MOB_SPELL_IDEAS = ['崩岩回响', '寒雾壁垒', '血棘缠绕', '暮色低语', '熔火分歧', '风蚀陷阱', '幽光冲击', '腐朽祝福', '星屑落雨', '地脉震颤', '盐霜之拥', '雷光缚锁'];
+
+    const NPC_DESIGN_FIELDS = [
+      ['species', '种类'], ['appearance', '外貌'], ['personality', '性格'], ['voice', '说话方式'],
+      ['want', '想要'], ['fear', '害怕'], ['secret', '秘密'], ['relation', '关系'], ['hook', '钩子']
+    ];
+    const NPC_DESIGN_LIMITS = { species: 30, appearance: 200, personality: 180, voice: 160, want: 200, fear: 180, secret: 240, relation: 200, hook: 240 };
+    const NPC_NAME_POOL = {
+      surnames: ['陈', '林', '周', '苏', '沈', '顾', '陆', '叶', '唐', '许', '白', '秦'],
+      given: ['砚', '青禾', '栖迟', '若溪', '阿石', '小满', '景行', '照夜', '知微', '长风', '晚舟', '明烛']
+    };
+    const NPC_SPECIES = ['人类', '半精灵', '精灵', '矮人', '兽人', '龙裔', '妖灵', '其他'];
+    const NPC_LOOKS = [
+      '眼角有一道旧疤，笑起来的时候更明显。',
+      '常年披着一件洗得发白的斗篷，袖口缝着几枚铜扣。',
+      '手上总戴着半指皮手套，指甲修得很干净。',
+      '左耳缺了一小块，说话时会下意识用头发去遮。',
+      '个子不高但站得很稳，腰间挂着一串不知做什么用的钥匙。',
+      '肤色被风晒成深蜜色，笑起来露出一颗虎牙。',
+      '总是带着一股淡淡的墨水和旧书味。',
+      '穿得比镇上同阶层的人体面一点，但鞋底磨得很薄。',
+      '脖子上挂着一枚磨得发亮的木牌，上面刻着看不清的字。',
+      '眼神喜欢在别人说话时落到对方的手上。'
+    ];
+    const NPC_RELATIONS = [
+      '欠着镇上某户人家一个没能兑现的承诺。',
+      '和另一个镇子的旧识保持着不太频繁的书信往来。',
+      '曾在同一位雇主手下做事，对那段经历讳莫如深。',
+      '有一个在冒险者公会里说得上话的亲戚，但不太愿意动用这层关系。',
+      '和本地一家酒馆的老板是多年的老相识。',
+      '替某位不常露面的大人物办过一件小事，从此多了一笔说不清的人情债。'
+    ];
+
+    const NPC_ARCHETYPES = [
+      {
+        id: 'keeper', name: '守望者',
+        roles: ['守夜的更夫', '城门守卫', '关卡收费人'],
+        personalities: ['少言寡语，但答应的事一定做到', '多疑，习惯先观察再开口', '嘴上刻薄，心肠并不硬', '温和，却对规矩异常执拗'],
+        voices: ['说话慢，句子短，喜欢用“嗯”“行”收尾。', '声音低沉，习惯先清一下嗓子。', '措辞正式，像在念一份旧告示。'],
+        wants: ['想让镇子这个冬天平安过去', '想攒够钱把儿子送进公会学堂', '想查清三年前那场火灾的真相'],
+        fears: ['害怕夜里再去城墙上值守', '担心自己护不住信任他的人', '怕被人发现他私下收过钱'],
+        secrets: ['他认得那伙劫匪里的一张脸，却没敢报告。', '他欠了地下钱庄一笔钱，每个月都在还。', '他的巡逻路线其实是某个人教他这么排的。'],
+        hooks: ['凌晨巡逻时，他发现城门锁被人换过。', '他会请玩家帮忙把一封不敢署名的信送到城外。', '有人在他的更房里留下了半张烧焦的地图。'],
+        notes: ['只要不碰“守夜”的规矩，他其实很好说话。']
+      },
+      {
+        id: 'guide', name: '向导',
+        roles: ['山道向导', '渡口船夫', '商队引路人', '林间采药人'],
+        personalities: ['热情健谈，很会照顾陌生人', '精于计算，先谈价钱再谈交情', '随遇而安，什么事都不往心里去', '心思细，能从别人的话里听出真假'],
+        voices: ['语速快，爱讲路上的见闻。', '说话总带着笑，句尾像是要抛出个问题。', '不紧不慢，偶尔用“你瞧”起头。'],
+        wants: ['想换一条更安全的新路线', '想让商队别再克扣脚夫的钱', '想带弟弟离开这片山地'],
+        fears: ['害怕雨季封路，困在山上', '担心自己带的队伍里混进不该带的人', '怕再有人问他那条老路的事'],
+        secrets: ['那条“新路”其实通向一处塌方的旧矿。', '他收过另一伙人的钱，答应把商队带到某个岔口。', '他曾在山上走失七天，回来后就再也不提那几天。'],
+        hooks: ['他手里有一张画着三条岔路的地图，其中一条被朱砂圈了起来。', '他主动提出带路，但要求天黑前必须过河。', '他偷偷问玩家是否听说过某种只在山里开的花。'],
+        notes: ['收费公道，但不喜欢被压价。']
+      },
+      {
+        id: 'merchant', name: '商人',
+        roles: ['杂货铺老板', '行脚货郎', '当铺掌柜', '旧物贩子'],
+        personalities: ['笑眯眯的，心里把每一笔账都记得清清楚楚', '嘴上爱占便宜，真遇上事反而爽快', '谨慎胆小，做生意绝不越界', '眼光毒辣，一眼就能估出东西的来历'],
+        voices: ['说话热络，爱用“客官”“您瞧”招呼人。', '报价时声音压低，尾音带着试探。', '闲聊时什么都说，一谈价码就惜字如金。'],
+        wants: ['想把这批来路不明的货尽快出手', '想挤掉镇上另一家铺子的生意', '想给远行的女儿攒一笔嫁妆'],
+        fears: ['怕税吏来查账', '担心自己收的那件东西会招来灾祸', '怕老主顾们不来了'],
+        secrets: ['他卖的一批货是替强盗销的赃。', '他收藏着一件不该出现在这里的遗物。', '铺子的真正主人另有其人。'],
+        hooks: ['他主动压价卖出一件旧物，却不肯说清来路。', '他请玩家帮他“照看”一个不能放在店里的箱子。', '他悄悄打听有没有人见过某个特定的徽记。'],
+        notes: ['对熟客会多送一点添头。']
+      },
+      {
+        id: 'scholar', name: '学者',
+        roles: ['镇上的抄书匠', '旅行学者', '旧书商', '学院学生'],
+        personalities: ['专注到有些不通人情世故', '谦虚好学，对每个陌生人都充满好奇', '骄傲，听不得别人反驳他的结论', '表面随和，其实对学术争论寸步不让'],
+        voices: ['说话爱引经据典，常把“按记载”挂在嘴边。', '语速中等，讲到感兴趣处会突然变快。', '语气温和，但从不让自己的结论被含糊带过。'],
+        wants: ['想找到一份丢失的旧手稿', '想证明导师的结论是错的', '想弄清楚本地传说背后的真实历史'],
+        fears: ['怕自己的研究被夺走', '担心某本书里写的东西是真的', '怕被学院召回'],
+        secrets: ['他抄录的那份文献被他改过几行。', '他见过书里描述的某种生物，但不敢公开。', '他把一本禁书藏在了自己床板下面。'],
+        hooks: ['他请玩家帮忙辨认一份残页上的文字。', '他声称村里有人“见过书上写的东西”。', '他愿意出钱买回一本被撕坏的旧书。'],
+        notes: ['提对问题会让他打开话匣子。']
+      },
+      {
+        id: 'artisan', name: '工匠',
+        roles: ['铁匠', '木匠', '皮匠', '修钟表的'],
+        personalities: ['沉默，只在谈自己的手艺时话多', '脾气火爆，对做坏的东西零容忍', '好面子，不肯承认自己不会', '老实本分，对街坊有求必应'],
+        voices: ['话不多，句子短而直。', '一开口就离不开材料和工序。', '嗓门大，隔着半条街都能听见。'],
+        wants: ['想凑齐一份稀有材料', '想把自己的铺子传给徒弟', '想修好一件祖传的旧物'],
+        fears: ['怕战争断了原料来路', '担心徒弟会离开', '怕自己再也抡不动锤'],
+        secrets: ['他年轻时替人打过一批不该打的兵器。', '他手里的图纸是从别家铺子“看”来的。', '他修好过一件会自己动的东西，后来把它藏了起来。'],
+        hooks: ['他盯着玩家带来的某件装备看了很久。', '他缺一份材料，愿意用一件成品交换。', '他的学徒这两天突然不见了。'],
+        notes: ['带上像样的材料，他会认真对待。']
+      },
+      {
+        id: 'merc', name: '佣兵',
+        roles: ['护卫', '退役老兵', '赏金猎人', '哨卡队长'],
+        personalities: ['粗鲁直率，不喜欢拐弯抹角', '冷静克制，习惯先数清对方有几个人', '玩世不恭，用玩笑盖住警惕', '重义气，对同伴的承诺看得很重'],
+        voices: ['说话带着行伍腔，爱用“弟兄”“活儿”这样的词。', '嗓音沙哑，常夹着几句脏话。', '语气懒散，可一谈到价钱就利落起来。'],
+        wants: ['想攒够钱彻底金盆洗手', '想找到失散的旧部', '想给死去的同伴讨个说法'],
+        fears: ['怕再被派去那种有去无回的任务', '担心自己手里的情报是假的', '怕旧日仇家找上门'],
+        secrets: ['他曾经在关键时刻丢下过队伍。', '他现在接的活儿其实是在替强盗押货。', '他手里扣着一封没交上去的军令。'],
+        hooks: ['他正缺一个信得过的临时搭档。', '他认出玩家身上的某样东西，眼神变了。', '他要求玩家帮他看一眼山上到底有没有埋伏。'],
+        notes: ['谈钱要直接，别绕弯子。']
+      },
+      {
+        id: 'priest', name: '祭司',
+        roles: ['小礼拜堂的执事', '村里的草药婆婆', '巡行传道人', '守墓人'],
+        personalities: ['慈悲温和，对每个受苦的人都耐心', '虔诚到有些固执，认为事情非此即彼', '安静寡言，只在必要时开口', '看似冷淡，其实把每个人的难处都记在心里'],
+        voices: ['说话轻缓，喜欢用“孩子”“愿你平安”这类称呼。', '措辞庄重，爱引用祷词。', '声音温和，却能一句话让人安静下来。'],
+        wants: ['想让礼拜堂重新有人来', '想找到失踪的朝圣者', '想守住某个不该被打开的墓'],
+        fears: ['怕镇民彻底忘了旧日的约定', '担心自己在信仰上动摇了', '怕某个人的名字再被提起'],
+        secrets: ['他偷偷给不该祈祷的人祈祷过。', '他知道墓里埋的不是大家以为的那个人。', '他把一件遗物当作“圣物”供了起来。'],
+        hooks: ['他请求玩家在夜里陪他守一次灵。', '他提到某个坟头最近被人动过。', '他把一串旧钥匙交给了玩家，却说不出为什么。'],
+        notes: ['在他面前提“神”要小心用词。']
+      },
+      {
+        id: 'rogue', name: '游荡者',
+        roles: ['集市上的扒手', '跑腿的信差', '黑市中间人', '赌坊的常客'],
+        personalities: ['油嘴滑舌，三句话里有两句半在试探', '胆大心细，越危险的地方越想去', '冷漠自保，只信看得见的利益', '爱玩闹，但对说过的暗号很讲信用'],
+        voices: ['语速快，话里夹着黑话和隐喻。', '声音轻，喜欢压低了调子说话。', '说话时总在打量周围，很少正眼看人。'],
+        wants: ['想洗白身份重新做人', '想偷到那件大家都盯着的东西', '想带着妹妹离开这条街'],
+        fears: ['怕被老大灭口', '担心自己哪句话说漏了底', '怕那个追债的人再出现'],
+        secrets: ['他是某个团伙安在镇上的眼线。', '他偷的东西就藏在自己身上。', '他知道一条从地下水道出去的路。'],
+        hooks: ['他塞给玩家一个捡来的钱袋，里面东西不对劲。', '他说能打听到镇上的一个秘密，但要先付定金。', '他约玩家在深夜的巷口见面。'],
+        notes: ['别完全信他嘴上说的，留个心眼。']
+      }
+    ];
+
+    function normalizeCustomMob(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const sp = Array.isArray(data.species) ? data.species : [];
+      const species = sp.indexOf(str(r.species)) >= 0 ? str(r.species) : (sp[0] || '类人生物');
+      const st = r.stats && typeof r.stats === 'object' ? r.stats : {};
+      const hp = clamp(toInt(st.hp, 50), 1, 999);
+      let traits = [];
+      if (Array.isArray(r.traits)) {
+        r.traits.forEach(function (t) { const v = str(t).trim(); if (v && traits.indexOf(v) < 0) traits.push(v); });
+      } else {
+        str(r.traits).split(/[,，、\s]+/).forEach(function (t) { const v = t.trim(); if (v && traits.indexOf(v) < 0) traits.push(v); });
+      }
+      traits = traits.slice(0, 8);
+      const attacks = [];
+      (Array.isArray(r.attacks) ? r.attacks : []).forEach(function (a, i) {
+        if (!a || typeof a !== 'object') return;
+        const noDamage = !!a.noDamage;
+        let attrs = (Array.isArray(a.attrs) ? a.attrs : []).map(function (x) { return str(x).toUpperCase().trim(); }).filter(function (x) { return DW_ATTACK_ATTRS.indexOf(x) >= 0; });
+        if (!attrs.length) attrs = ['DEX', 'MIG'];
+        if (attrs.length === 1) attrs = [attrs[0], attrs[0]];
+        attrs = attrs.slice(0, 2);
+        let dtype = noDamage ? '' : str(a.damageType).trim();
+        if (!noDamage) {
+          if (dtype === '地') dtype = '土';
+          const ok = ['物理', '火', '冰', '风', '土', '毒', '光', '暗'];
+          if (ok.indexOf(dtype) < 0) dtype = '物理';
+        }
+        attacks.push({
+          name: str(a.name).trim() || ('攻击 ' + (i + 1)),
+          kind: 'basic', attrs: attrs,
+          hitBonus: clamp(toInt(a.hitBonus, 0), -9, 20),
+          hrBonus: noDamage ? 0 : clamp(toInt(a.hrBonus, 5), 0, 40),
+          damageType: dtype,
+          description: str(a.description).trim().slice(0, 300),
+          parsed: true, noDamage: noDamage
+        });
+      });
+      let spells = [];
+      if (Array.isArray(r.spells)) {
+        r.spells.forEach(function (s) { const v = str(s).trim(); if (v) spells.push(v.slice(0, 300)); });
+      } else {
+        str(r.spells).split(/\r?\n+/).forEach(function (s) { const v = s.trim(); if (v) spells.push(v.slice(0, 300)); });
+      }
+      spells = spells.slice(0, 12);
+      return {
+        id: str(r.id) || uid('cmob'),
+        name: str(r.name).trim().slice(0, 40) || '未命名魔物',
+        level: clamp(toInt(r.level, 5), 1, 99),
+        species: species,
+        page: '',
+        description: str(r.description).trim().slice(0, 600),
+        traits: traits,
+        stats: {
+          dex: dieVal(st.dex), ins: dieVal(st.ins), mig: dieVal(st.mig), wlp: dieVal(st.wlp),
+          hp: hp, crisis: Math.floor(hp / 2),
+          mp: clamp(toInt(st.mp, 40), 0, 999),
+          init: clamp(toInt(st.init, 8), -9, 40)
+        },
+        def: clamp(toInt(r.def, 0), 0, 30),
+        mdef: clamp(toInt(r.mdef, 0), 0, 30),
+        attacks: attacks.slice(0, 6),
+        spells: spells,
+        otherActions: str(r.otherActions).trim().slice(0, 800),
+        specialRules: str(r.specialRules).trim().slice(0, 1200),
+        source: CUSTOM_MOB_SOURCE,
+        custom: true
+      };
+    }
+
+    function normalizeNpcDesign(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const out = {};
+      let any = false;
+      NPC_DESIGN_FIELDS.forEach(function (f) {
+        const v = str(r[f[0]]).replace(/\s+/g, ' ').trim().slice(0, NPC_DESIGN_LIMITS[f[0]] || 200);
+        out[f[0]] = v;
+        if (v) any = true;
+      });
+      return any ? out : null;
+    }
+
+    function mobTraitsFor(species) {
+      const out = [];
+      bestiaryList.forEach(function (m) {
+        if (!m || m.species !== species) return;
+        (Array.isArray(m.traits) ? m.traits : []).forEach(function (t) {
+          const v = str(t).trim();
+          if (v && out.indexOf(v) < 0) out.push(v);
+        });
+      });
+      return out;
+    }
+
+    function dwRangeOf(list) {
+      let lo = Infinity, hi = -Infinity, any = false;
+      list.forEach(function (v) { if (typeof v === 'number' && isFinite(v)) { any = true; if (v < lo) lo = v; if (v > hi) hi = v; } });
+      return any ? [lo, hi] : null;
+    }
+
+    function mobReference(level) {
+      const want = clamp(toInt(level, 5), 1, 99);
+      const pool = bestiaryList.filter(function (m) { return m && m.stats; });
+      if (!pool.length) return null;
+      const levels = [];
+      pool.forEach(function (m) { const lv = toInt(m.level, 0); if (lv > 0 && levels.indexOf(lv) < 0) levels.push(lv); });
+      levels.sort(function (a, b) { return a - b; });
+      let refLevel = want;
+      let exact = levels.indexOf(want) >= 0;
+      if (!exact) {
+        refLevel = levels.reduce(function (best, lv) {
+          return best === null || Math.abs(lv - want) < Math.abs(best - want) ? lv : best;
+        }, null);
+      }
+      const group = pool.filter(function (m) { return toInt(m.level, 0) === refLevel; });
+      if (!group.length) return null;
+      const hits = [], hrs = [];
+      group.forEach(function (m) {
+        (m.attacks || []).forEach(function (a) {
+          if (!a || a.noDamage) return;
+          hits.push(toInt(a.hitBonus, 0));
+          hrs.push(toInt(a.hrBonus, 0));
+        });
+      });
+      const attrSums = group.map(function (m) { return dieVal(m.stats.dex) + dieVal(m.stats.ins) + dieVal(m.stats.mig) + dieVal(m.stats.wlp); });
+      const attrAvg = Math.round(attrSums.reduce(function (a, b) { return a + b; }, 0) / attrSums.length);
+      let attackCount = dwRangeOf(group.map(function (m) { return Array.isArray(m.attacks) ? m.attacks.length : 0; }));
+      if (attackCount && attackCount[0] < 1) attackCount[0] = 1;
+      return {
+        level: want, refLevel: refLevel, exact: exact, count: group.length,
+        hp: dwRangeOf(group.map(function (m) { return toInt(m.stats.hp, 0); })),
+        mp: dwRangeOf(group.map(function (m) { return toInt(m.stats.mp, 0); })),
+        init: dwRangeOf(group.map(function (m) { return toInt(m.stats.init, 0); })),
+        def: dwRangeOf(group.map(function (m) { return toInt(m.def, 0); })),
+        mdef: dwRangeOf(group.map(function (m) { return toInt(m.mdef, 0); })),
+        attrSum: attrAvg,
+        hit: dwRangeOf(hits), hr: dwRangeOf(hrs),
+        attackCount: attackCount,
+        examples: group.slice(0, 3).map(function (m) { return m.name; })
+      };
+    }
+
+    function mobDesignWarnings(mob) {
+      const out = [];
+      const m = normalizeCustomMob(mob);
+      const ref = mobReference(m.level);
+      if (!ref) return out;
+      const st = m.stats;
+      const check = function (label, val, range) {
+        if (!range) return;
+        if (val < range[0] || val > range[1]) out.push(label + ' ' + val + ' 超出同级参考（' + range[0] + '–' + range[1] + '）。');
+      };
+      check('生命值', st.hp, ref.hp);
+      check('精神值', st.mp, ref.mp);
+      check('先攻', st.init, ref.init);
+      check('物防', m.def, ref.def);
+      check('魔防', m.mdef, ref.mdef);
+      if (ref.attrSum) {
+        const sum = dieVal(st.dex) + dieVal(st.ins) + dieVal(st.mig) + dieVal(st.wlp);
+        if (Math.abs(sum - ref.attrSum) > 1) out.push('四属性骰总和为 ' + sum + '，同级参考为 ' + ref.attrSum + '。');
+      }
+      let hitLo = null, hitHi = null, hrLo = null, hrHi = null, damaged = 0;
+      (m.attacks || []).forEach(function (a) {
+        if (a.noDamage) return;
+        damaged += 1;
+        hitLo = hitLo == null ? a.hitBonus : Math.min(hitLo, a.hitBonus);
+        hitHi = hitHi == null ? a.hitBonus : Math.max(hitHi, a.hitBonus);
+        hrLo = hrLo == null ? a.hrBonus : Math.min(hrLo, a.hrBonus);
+        hrHi = hrHi == null ? a.hrBonus : Math.max(hrHi, a.hrBonus);
+      });
+      if (ref.hit && hitHi != null && (hitLo < ref.hit[0] || hitHi > ref.hit[1])) {
+        out.push('命中修正 ' + (hitLo === hitHi ? String(hitHi) : hitLo + '–' + hitHi) + ' 超出同级参考（' + ref.hit[0] + '–' + ref.hit[1] + '）。');
+      }
+      if (ref.hr && hrHi != null && (hrLo < ref.hr[0] || hrHi > ref.hr[1])) {
+        out.push('伤害加值 ' + (hrLo === hrHi ? String(hrHi) : hrLo + '–' + hrHi) + ' 超出同级参考（' + ref.hr[0] + '–' + ref.hr[1] + '）。');
+      }
+      if (!damaged) out.push('没有任何会造成伤害的攻击：冲突时它只能依赖状态、法术或特殊规则。');
+      return out;
+    }
+
+    function blankMobAttack() {
+      return { name: '', attrs: ['DEX', 'MIG'], hitBonus: 0, hrBonus: 5, damageType: '物理', description: '', noDamage: false };
+    }
+
+    function blankMobDraft() {
+      const sp = Array.isArray(data.species) ? data.species : [];
+      return {
+        name: '', level: 5, species: sp.indexOf('类人生物') >= 0 ? '类人生物' : (sp[0] || '类人生物'),
+        archetype: '', description: '', traits: '',
+        dex: 8, ins: 8, mig: 8, wlp: 8, hp: 50, mp: 40, init: 8, def: 1, mdef: 1,
+        attacks: [blankMobAttack()], spells: '', otherActions: '', specialRules: ''
+      };
+    }
+
+    function mobDraftFromMob(mob) {
+      const m = normalizeCustomMob(mob);
+      const st = m.stats;
+      return {
+        name: m.name, level: m.level, species: m.species, archetype: '', description: m.description,
+        traits: (m.traits || []).join('、'),
+        dex: st.dex, ins: st.ins, mig: st.mig, wlp: st.wlp, hp: st.hp, mp: st.mp, init: st.init,
+        def: m.def, mdef: m.mdef,
+        attacks: (m.attacks || []).map(function (a) {
+          return {
+            name: a.name, attrs: (a.attrs || ['DEX', 'MIG']).slice(), hitBonus: a.hitBonus, hrBonus: a.hrBonus,
+            damageType: a.damageType || '物理', description: a.description || '', noDamage: !!a.noDamage
+          };
+        }),
+        spells: (m.spells || []).join('\n'),
+        otherActions: m.otherActions || '', specialRules: m.specialRules || ''
+      };
+    }
+
+    function dwPick(list, rng) {
+      if (!Array.isArray(list) || !list.length) return undefined;
+      const r = typeof rng === 'function' ? rng() : Math.random();
+      return list[Math.max(0, Math.min(list.length - 1, Math.floor(clamp(r, 0, 0.999999) * list.length)))];
+    }
+
+    function dwRangeValue(range, bias, step, rng) {
+      if (!range) return null;
+      const lo = Math.ceil(range[0] / step) * step;
+      const hi = Math.floor(range[1] / step) * step;
+      if (hi < lo) return Math.round((range[0] + range[1]) / 2);
+      const target = lo + (hi - lo) * clamp(bias, 0, 1);
+      let v = Math.round(target / step) * step;
+      v += (dwPick([-1, 0, 1], rng) || 0) * step;
+      if (v < lo) v = lo;
+      if (v > hi) v = hi;
+      return v;
+    }
+
+    function dwAttrDiceFor(sum, weights, rng) {
+      const combos = [];
+      for (let a = 0; a < 4; a++) for (let b = a; b < 4; b++) for (let c = b; c < 4; c++) for (let d = c; d < 4; d++) {
+        const v = [DIE_STEPS[a], DIE_STEPS[b], DIE_STEPS[c], DIE_STEPS[d]];
+        if (v[0] + v[1] + v[2] + v[3] === sum) combos.push(v);
+      }
+      if (!combos.length) return { dex: 8, ins: 8, mig: 8, wlp: 8 };
+      const keys = ['dex', 'ins', 'mig', 'wlp'].slice().sort(function (x, y) {
+        return ((weights && weights[y]) || 1) - ((weights && weights[x]) || 1) || (rng() - 0.5);
+      });
+      const scored = combos.map(function (v) {
+        const desc = v.slice().sort(function (x, y) { return y - x; });
+        let s = 0;
+        for (let i = 0; i < 4; i++) s += desc[i] * ((weights && weights[keys[i]]) || 1);
+        return { desc: desc, s: s };
+      }).sort(function (x, y) { return y.s - x.s; });
+      const top = scored.slice(0, Math.min(4, scored.length));
+      const chosen = dwPick(top, rng).desc.slice();
+      const out = {};
+      for (let i = 0; i < 4; i++) out[keys[i]] = chosen[i];
+      return out;
+    }
+
+    function rollMobDraft(opts) {
+      const o = opts || {};
+      const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+      const level = clamp(toInt(o.level, 5), 1, 99);
+      const sp = Array.isArray(data.species) ? data.species : [];
+      const species = sp.indexOf(str(o.species)) >= 0 ? str(o.species) : (dwPick(sp, rng) || '类人生物');
+      const arch = MOB_ARCHETYPES.filter(function (a) { return a.id === o.archetype; })[0] || dwPick(MOB_ARCHETYPES, rng);
+      const ref = mobReference(level) || {};
+      const hp = dwRangeValue(ref.hp, arch.hpBias, 10, rng) || 50;
+      const mp = dwRangeValue(ref.mp, arch.mpBias, 5, rng) || 40;
+      const init = dwRangeValue(ref.init, 0.5, 1, rng) || 8;
+      const def = dwRangeValue(ref.def, 0.45, 1, rng);
+      const mdef = dwRangeValue(ref.mdef, 0.4, 1, rng);
+      const attrs = dwAttrDiceFor(ref.attrSum || 32, arch.weights, rng);
+      const count = dwRangeValue(ref.attackCount || [1, 2], arch.attackBias, 1, rng) || 1;
+      const attacks = [];
+      const usedNames = [];
+      const attackPool = (arch.id === 'caster' && rng() < 0.6) ? MOB_CASTER_ATTACKS : (MOB_ATTACK_NAMES[species] || MOB_ATTACK_NAMES['类人生物']);
+      for (let i = 0; i < Math.max(1, Math.min(6, count)); i++) {
+        const pair = dwPick(arch.pairs, rng) || ['DEX', 'MIG'];
+        let name = dwPick(attackPool, rng);
+        if (usedNames.indexOf(name) >= 0) name = name + '·' + (i === 0 ? '二式' : '复式');
+        usedNames.push(name);
+        const noDamage = arch.id === 'trickster' && i > 0 && rng() < 0.45;
+        const dmg = dwPick(arch.dmg, rng) || '物理';
+        const rider = (!noDamage && rng() < arch.riderChance) ? dwPick(arch.statuses, rng) : '';
+        const hit = dwRangeValue(ref.hit, arch.hitBias, 1, rng);
+        const hr = dwRangeValue(ref.hr, arch.hrBias, 1, rng);
+        let desc;
+        if (noDamage) desc = '不造成伤害，目标进入' + (rider || '动摇') + '状态。';
+        else desc = dmg + '属性伤害' + (rider ? '，且目标进入' + rider + '状态' : '') + '。';
+        attacks.push({
+          name: name, attrs: [pair[0], pair[1]],
+          hitBonus: hit == null ? 0 : hit,
+          hrBonus: noDamage ? 0 : (hr == null ? 5 : hr),
+          damageType: noDamage ? '' : dmg,
+          description: desc, noDamage: noDamage
+        });
+      }
+      const spells = [];
+      if (rng() < arch.spellChance) {
+        const sName = dwPick(MOB_SPELL_IDEAS, rng);
+        const elems = arch.dmg.filter(function (d) { return d !== '物理'; });
+        const elem = dwPick(elems.length ? elems : ['火'], rng);
+        const st = dwPick(arch.statuses, rng) || '眩晕';
+        const cost = dwPick([10, 15, 20], rng);
+        const bonus = level >= 15 ? 20 : 15;
+        spells.push(sName + ' · 【INS + WLP】 +1 · ' + cost + ' MP · 一个生物 · 瞬发。目标受到【HR + ' + bonus + '】' + elem + '属性伤害，且进入' + st + '状态。');
+      }
+      const pool = mobTraitsFor(species);
+      const prefs = (arch.traits || []).filter(function (t) { return pool.indexOf(t) >= 0; });
+      const traits = [];
+      for (let i = 0; i < prefs.length && traits.length < 2; i++) {
+        const t = dwPick(prefs, rng);
+        if (t && traits.indexOf(t) < 0) traits.push(t);
+      }
+      let guard = 0;
+      while (traits.length < 4 && guard < 30 && pool.length) {
+        guard++;
+        const t = dwPick(pool, rng);
+        if (t && traits.indexOf(t) < 0) traits.push(t);
+      }
+      const namePool = MOB_NAME_POOL[species] || MOB_NAME_POOL['类人生物'];
+      const name = dwPick(namePool.prefixes, rng) + dwPick(namePool.nouns, rng);
+      const opening = MOB_OPENINGS[species] || MOB_OPENINGS['类人生物'];
+      return {
+        name: name, level: level, species: species, archetype: arch.id,
+        description: opening.replace(/[，,]\s*$/, '') + arch.clause,
+        traits: traits.join('、'),
+        dex: attrs.dex, ins: attrs.ins, mig: attrs.mig, wlp: attrs.wlp,
+        hp: hp, mp: mp, init: init, def: def == null ? 0 : def, mdef: mdef == null ? 0 : mdef,
+        attacks: attacks, spells: spells.join('\n'), otherActions: '', specialRules: ''
+      };
+    }
+
+    function blankNpcDraft() {
+      return {
+        name: '', role: '', archetype: '', species: '', appearance: '', personality: '', voice: '',
+        want: '', fear: '', secret: '', relation: '', hook: '', note: ''
+      };
+    }
+
+    function rollNpcDraft(opts) {
+      const o = opts || {};
+      const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+      const arch = NPC_ARCHETYPES.filter(function (a) { return a.id === o.archetype; })[0] || dwPick(NPC_ARCHETYPES, rng);
+      const name = dwPick(NPC_NAME_POOL.surnames, rng) + dwPick(NPC_NAME_POOL.given, rng);
+      return {
+        name: name,
+        role: dwPick(arch.roles, rng) || '',
+        archetype: arch.id,
+        species: dwPick(NPC_SPECIES, rng) || '人类',
+        appearance: dwPick(NPC_LOOKS, rng) || '',
+        personality: dwPick(arch.personalities, rng) || '',
+        voice: dwPick(arch.voices, rng) || '',
+        want: dwPick(arch.wants, rng) || '',
+        fear: dwPick(arch.fears, rng) || '',
+        secret: dwPick(arch.secrets, rng) || '',
+        relation: dwPick(NPC_RELATIONS, rng) || '',
+        hook: dwPick(arch.hooks, rng) || '',
+        note: dwPick(arch.notes, rng) || ''
+      };
+    }
+
+    function npcDesignSummary(design) {
+      const d = normalizeNpcDesign(design);
+      if (!d) return [];
+      return NPC_DESIGN_FIELDS.filter(function (f) { return d[f[0]]; }).map(function (f) {
+        return { label: f[1], value: d[f[0]] };
+      });
+    }
+
     const api = {
       data: data,
       ATTRS: ATTRS, ATTR_KEYS: ATTR_KEYS, DIE_STEPS: DIE_STEPS,
@@ -2132,6 +2714,14 @@
       addCombatLog: addCombatLog, syncCombatToHeroes: syncCombatToHeroes,
       adjustHeroResource: adjustHeroResource,
       normalizeCampaign: normalizeCampaign, normalizeState: normalizeState,
+      CUSTOM_MOB_SOURCE: CUSTOM_MOB_SOURCE, MOB_STATUS_NAMES: MOB_STATUS_NAMES,
+      MOB_ARCHETYPES: MOB_ARCHETYPES, NPC_ARCHETYPES: NPC_ARCHETYPES, NPC_SPECIES: NPC_SPECIES,
+      NPC_DESIGN_FIELDS: NPC_DESIGN_FIELDS,
+      normalizeCustomMob: normalizeCustomMob, normalizeNpcDesign: normalizeNpcDesign,
+      mobReference: mobReference, mobTraitsFor: mobTraitsFor, mobDesignWarnings: mobDesignWarnings,
+      rollMobDraft: rollMobDraft, rollNpcDraft: rollNpcDraft,
+      blankMobDraft: blankMobDraft, blankMobAttack: blankMobAttack, blankNpcDraft: blankNpcDraft,
+      mobDraftFromMob: mobDraftFromMob, npcDesignSummary: npcDesignSummary,
       pushHistory: pushHistory, initialState: initialState
     };
     return api;

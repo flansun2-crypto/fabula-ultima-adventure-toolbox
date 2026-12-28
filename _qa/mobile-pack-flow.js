@@ -73,8 +73,8 @@ function check(label, ok, extra) {
       inlineScripts: document.querySelectorAll('script[src]').length,
       storage: (() => { try { localStorage.setItem('__fu_probe', '1'); const v = localStorage.getItem('__fu_probe'); localStorage.removeItem('__fu_probe'); return v === '1' ? 'ok' : 'fail'; } catch (e) { return 'error:' + e.message; } })()
     }));
-    check('file:// 直接打开，7 页导航与示例存档就位', boot.protocol === 'file:' && boot.title.indexOf('最终物语') >= 0 &&
-      boot.nav === 7 && boot.heroes === 3 && boot.campaigns === 1, boot);
+  check('file:// 直接打开，8 页导航与示例存档就位', boot.protocol === 'file:' && boot.title.indexOf('最终物语') >= 0 &&
+  boot.nav === 8 && boot.heroes === 3 && boot.campaigns === 1, boot);
     check('内联数据完整（95 装备 / 148 职业资源）', boot.equipment === 95 && boot.resources === 148, boot);
     check('没有外部脚本标签残留', boot.inlineScripts === 0, boot.inlineScripts);
     check('file:// 下 localStorage 可写', boot.storage === 'ok', boot.storage);
