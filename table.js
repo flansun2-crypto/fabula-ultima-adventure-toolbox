@@ -1871,6 +1871,10 @@
       const list = asArray(resources[key]).filter(Boolean);
       if (list.length) resourceRows.push([resourceDefs[key].label || key, list.join('、')]);
     }
+    if (FU.gadgetList) {
+      const gText = FU.gadgetList(resources);
+      if (gText) resourceRows.push(['小工具', gText]);
+    }
     if (Number(resources.necroPoints)) resourceRows.push(['悼亡点', str(resources.necroPoints)]);
     if (Number(resources.tradePoints)) resourceRows.push(['贸易点', str(resources.tradePoints)]);
     if (Number(resources.brainClock)) resourceRows.push(['脑波命刻', str(resources.brainClock) + ' / 4 格']);

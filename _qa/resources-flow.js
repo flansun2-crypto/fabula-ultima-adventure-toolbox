@@ -185,7 +185,7 @@ async function makeBlankHero(S, name, classes) {
     await S.click('.nav-item[data-page="compendium"]');
     await S.sleep(350);
     const tabs = await S.eval(() => Array.from(document.querySelectorAll('.compendium-tabs .tab')).map(t => t.innerText.replace(/\s+/g, ' ')));
-    check('资料库出现「职业资源」页签并显示 148 条', tabs.some(t => t.indexOf('职业资源') >= 0 && t.indexOf('148') >= 0), tabs);
+    check('资料库出现「职业资源」页签并显示 151 条', tabs.some(t => t.indexOf('职业资源') >= 0 && t.indexOf('151') >= 0), tabs);
 
     await S.click('.compendium-tabs .tab[data-tab="resources"]');
     await S.sleep(350);
@@ -195,7 +195,7 @@ async function makeBlankHero(S, name, classes) {
       filters: Array.from(document.querySelectorAll('.compendium-filterbar [data-key="resourceClass"]')).map(b => b.dataset.value),
       firstCard: document.querySelector('#compendium-list .entry-card').innerText.replace(/\s+/g, ' ')
     }));
-    check('职业资源页签默认显示 24 / 148 条', first.count.indexOf('24 / 148') >= 0 && first.cards === 24, first.count);
+    check('职业资源页签默认显示 24 / 151 条', first.count.indexOf('24 / 151') >= 0 && first.cards === 24, first.count);
     check('职业筛选包含 15 个职业', first.filters.length === 16 && first.filters.indexOf('舞者') >= 0 && first.filters.indexOf('修补匠') >= 0, first.filters);
     check('资源卡片包含职业与类别', first.firstCard.indexOf('符印使') >= 0 && first.firstCard.indexOf('符印') >= 0, first.firstCard);
 

@@ -331,7 +331,7 @@ async function masterClassByName(S, name) {
       tags: Array.from(document.querySelectorAll('#compendium-list .entry-tags')).map(x => x.textContent || '')
     }));
     check('职业资源首屏 24 条标注「来源 · 高度奇幻」',
-      resView.count.indexOf('24 / 148') >= 0 && resView.tags.length === 24 && resView.tags.every(t => t.indexOf('来源 · 高度奇幻') >= 0),
+      resView.count.indexOf('24 / 151') >= 0 && resView.tags.length === 24 && resView.tags.every(t => t.indexOf('来源 · 高度奇幻') >= 0),
       { count: resView.count, first: resView.tags.slice(0, 1) });
     await S.click('.compendium-filterbar [data-action="compendium-filter"][data-key="resourceClass"][data-value="死灵法师"]');
     await S.sleep(300);

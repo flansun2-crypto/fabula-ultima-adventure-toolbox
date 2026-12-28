@@ -1073,7 +1073,7 @@
       '<div class="card-note mt-12">工程价格与需求进度可按规则书建造器估算；每格进度需要 100 z 材料，进度账本记录每天的推进。材料、推进检定与完工效果仍由桌边裁定。</div>' +
     '</div>';
 
-    var TRACKED_RESOURCE_CLASSES = ['符印使', '咏唱师', '舞者', '变种人', '念力师', '园艺师', '唤灵师', '美食家', '死灵法师', '商人'];
+    var TRACKED_RESOURCE_CLASSES = ['符印使', '咏唱师', '舞者', '变种人', '念力师', '园艺师', '唤灵师', '美食家', '死灵法师', '商人', '修补匠'];
     var heroRes = clean.resources || {};
     var resRows = [];
     Object.keys(FU.RESOURCE_LISTS).forEach(function (key) {
@@ -1096,6 +1096,7 @@
         resRows.push({ label: '食材', value: ingText || '尚无食材' });
       }
       if (hasResClass('唤灵师')) resRows.push({ label: '祈唤', value: '随「祈唤」技能等级解锁（见资料库）' });
+      if (hasResClass('修补匠')) resRows.push({ label: '小工具', value: FU.gadgetList(heroRes) || '尚未选择装置增益' });
     }
     var resourcesCard = '';
     if (hasResClasses) {
@@ -1466,6 +1467,26 @@
     }
     if (has['唤灵师']) {
       blocks.push('<div class="field-hint resource-hint">祈唤不单独学习：解锁条件由「祈唤」技能的等级决定（1 级元素爆发、2 级元素诅咒、3 级其余祈唤），列表见资料库「职业资源」。</div>');
+    }
+    if (has['修补匠']) {
+      var gd = r.gadgets || {};
+      var gRank = 0;
+      (hero.classes || []).forEach(function (c) { if (c.name === '修补匠') gRank = Number(c.ranks && c.ranks['小工具']) || 0; });
+      var gRows = FU.GADGET_TYPES.map(function (t) {
+        var tier = Number(gd[t.key]) || 0;
+        return '<div class="gadget-row"><span class="gadget-name">' + esc(t.label) + '</span>' +
+          '<div class="segmented resource-chips">' + FU.GADGET_TIER_LABELS.map(function (label, i) {
+            return '<button class="seg-btn' + (tier === i ? ' active' : '') + '" type="button" data-action="editor-resource-gadget" data-key="' +
+              t.key + '" data-tier="' + i + '" aria-pressed="' + (tier === i ? 'true' : 'false') + '">' + esc(label) + '</button>';
+          }).join('') + '</div></div>';
+      }).join('');
+      var gWarn = FU.gadgetMismatchText(r, gRank);
+      blocks.push('<div class="resource-block"><div class="resource-block-head"><b>小工具（装置增益）</b>' +
+        '<span class="field-hint">每级「小工具」选 1 项：新类型的「基础」、已有「基础」的「进阶」、已有「进阶」的「顶级」。已选 ' +
+        FU.gadgetPicks(r) + ' 项 / 小工具 ' + gRank + ' 级。</span></div>' +
+        '<div class="gadget-grid">' + gRows + '</div>' +
+        (gWarn ? '<div class="field-hint gadget-warn">' + esc(gWarn) + '</div>' : '') +
+        '<div class="field-hint">增益原文见资料库「职业资源」→ 修补匠 · 小工具。</div></div>');
     }
     return '<div class="divider mt-20"></div>' +
       editorSectionHeadHTML('职业资源记录', '记录各职业专属的附表资源与数值池；只做记录与展示，不自动结算规则。完整的符印 / 舞蹈 / 调式 / 音色 / 魔种 / 祈唤列表见资料库「职业资源」页签。') +
@@ -2497,6 +2518,21 @@
     var at = list.indexOf(name);
     if (at >= 0) list.splice(at, 1);
     else list.push(name);
+    ed.draft.resources = FU.normalizeResources(ed.draft.resources);
+    markEditorDirty();
+    renderModals();
+  });
+
+  onAction('editor-resource-gadget', function (el) {
+    var ed = ui.editor;
+    if (!ed) return;
+    var key = el.dataset.key;
+    var tier = Number(el.dataset.tier);
+    if (!isFinite(tier)) return;
+    if (!FU.GADGET_TYPES.some(function (t) { return t.key === key; })) return;
+    ed.draft.resources = ed.draft.resources || {};
+    ed.draft.resources.gadgets = ed.draft.resources.gadgets || {};
+    ed.draft.resources.gadgets[key] = Math.max(0, Math.min(3, Math.round(tier)));
     ed.draft.resources = FU.normalizeResources(ed.draft.resources);
     markEditorDirty();
     renderModals();

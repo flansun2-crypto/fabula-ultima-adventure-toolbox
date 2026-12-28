@@ -659,6 +659,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .resource-ingredient-grid .resource-number-row { padding: 3px 0; }
 .resource-ingredient-grid .resource-number { width: 68px; }
 .resource-hint { margin-top: 2px; }
+.gadget-grid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.gadget-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.gadget-name { flex: 0 0 64px; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.gadget-row .resource-chips { flex: 1 1 auto; }
+.gadget-warn { color: var(--wine); }
 .resource-sheet-list { display: flex; flex-direction: column; gap: 6px; }
 .resource-sheet-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 10px; background: rgba(255, 253, 248, .65); border: 1px solid var(--line); }
 .resource-sheet-label { flex: 0 0 auto; font-size: 11px; color: var(--muted); letter-spacing: .04em; }

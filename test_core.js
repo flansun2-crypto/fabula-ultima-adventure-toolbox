@@ -862,7 +862,7 @@ test('角色库与单角色导出导入', function () {
   eq(FU.initialState().heroLibrary, []);
 });
 test('职业资源：列表校验、默认值与计数', function () {
-  eq(FU.resourceList.length, 148);
+  eq(FU.resourceList.length, 151);
   eq(FU.RESOURCE_LISTS.sigils.kind, '符印');
   const hero = makeHero({ resources: {
     sigils: ['咒缚符印', '咒缚符印', '不存在的符印'],
@@ -888,6 +888,21 @@ test('职业资源：列表校验、默认值与计数', function () {
   eq(old.resources.dances, []);
   eq(old.resources.ingredients.any, 0);
   eq(FU.resourceByName.get('魔种|极地水仙').class, '园艺师');
+});
+
+test('修补匠·小工具：装置增益归一化、层级与等级对照', function () {
+  const hero = makeHero({ resources: { gadgets: { alchemy: 2, infusion: 1, magitech: 9, bogus: 3 } } });
+  eq(hero.resources.gadgets, { alchemy: 2, infusion: 1, magitech: 3 });
+  eq(FU.gadgetPicks(hero.resources), 6);
+  eq(FU.gadgetList(hero.resources), '炼金装置·进阶、注魔装置·基础、魔导装置·顶级');
+  eq(FU.gadgetMismatchText(hero.resources, 6), '');
+  assert(FU.gadgetMismatchText(hero.resources, 5).indexOf('超过') >= 0, '多选时应提示多选了');
+  assert(FU.gadgetMismatchText(hero.resources, 9).indexOf('还可选 3 项') >= 0, '少选时应提示少选了');
+  eq(FU.gadgetList(makeHero({}).resources), '');
+  eq(FU.gadgetMismatchText(makeHero({}).resources, 0), '');
+  const g = FU.resourceList.filter(function (r) { return r.class === '修补匠' && r.kind === '小工具'; });
+  eq(g.length, 3);
+  eq(g.map(function (r) { return r.name; }), ['炼金装置', '注魔装置', '魔导装置']);
 });
 
 test('职业来源：28 个职业全部标注，且按扩展分组', function () {
@@ -980,7 +995,7 @@ test('来源标注：法术 / 装备 / 魔物 / 阿尔卡纳均来自核心规�
     byClass[r.class] = r.source;
     bySource[r.source] = (bySource[r.source] || 0) + 1;
   });
-  eq(FU.resourceList.length, 148);
+  eq(FU.resourceList.length, 151);
   eq(byClass['符印使'], '高度奇幻');
   eq(byClass['咏唱师'], '高度奇幻');
   eq(byClass['念力师'], '科技奇幻');

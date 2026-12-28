@@ -75,7 +75,7 @@ function check(label, ok, extra) {
     }));
   check('file:// 直接打开，8 页导航与示例存档就位', boot.protocol === 'file:' && boot.title.indexOf('最终物语') >= 0 &&
   boot.nav === 8 && boot.heroes === 3 && boot.campaigns === 1, boot);
-    check('内联数据完整（95 装备 / 148 职业资源）', boot.equipment === 95 && boot.resources === 148, boot);
+    check('内联数据完整（95 装备 / 151 职业资源）', boot.equipment === 95 && boot.resources === 151, boot);
     check('没有外部脚本标签残留', boot.inlineScripts === 0, boot.inlineScripts);
     check('file:// 下 localStorage 可写', boot.storage === 'ok', boot.storage);
     const remoteRequests = requests.filter(u => /^https?:/i.test(u));
@@ -115,7 +115,7 @@ function check(label, ok, extra) {
     });
     check('重新载入后新英雄仍保留（file:// localStorage）', afterReload.count === 4 && afterReload.has, afterReload);
 
-    // 资料库：职业资源 148 条
+    // 资料库：职业资源 151 条
     await S.click('.nav-item[data-page="compendium"]');
     await S.sleep(350);
     await S.click('.compendium-tabs .tab[data-tab="resources"]');
@@ -125,7 +125,7 @@ function check(label, ok, extra) {
       cards: document.querySelectorAll('#compendium-list .entry-card').length,
       overflow: document.documentElement.scrollWidth - window.innerWidth
     }));
-    check('资料库职业资源 24 / 148 且手机端无横向溢出', comp.count.indexOf('24 / 148') >= 0 && comp.cards === 24 && comp.overflow <= 1, comp);
+    check('资料库职业资源 24 / 148 且手机端无横向溢出', comp.count.indexOf('24 / 151') >= 0 && comp.cards === 24 && comp.overflow <= 1, comp);
     console.log('SHOT', await S.shot('mobile-pack-02-compendium'));
 
     // 回到总览并截手机首屏

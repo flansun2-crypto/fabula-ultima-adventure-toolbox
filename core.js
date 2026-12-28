@@ -241,6 +241,45 @@
       bitter: '苦', salty: '咸', sour: '酸', sweet: '甜', umami: '鲜', any: '万能'
     };
 
+    /* ---------------------- 修补匠「小工具」装置增益 ------------------- */
+    const GADGET_TYPES = [
+      { key: 'alchemy', label: '炼金装置' },
+      { key: 'infusion', label: '注魔装置' },
+      { key: 'magitech', label: '魔导装置' }
+    ];
+    const GADGET_TIER_LABELS = ['未选', '基础', '进阶', '顶级'];
+
+    function normalizeGadgets(raw) {
+      const g = raw && typeof raw === 'object' ? raw : {};
+      const out = {};
+      GADGET_TYPES.forEach(function (t) {
+        out[t.key] = clamp(toInt(g[t.key], 0), 0, 3);
+      });
+      return out;
+    }
+
+    function gadgetPicks(resources) {
+      const g = normalizeGadgets(resources && resources.gadgets);
+      let n = 0;
+      GADGET_TYPES.forEach(function (t) { n += g[t.key]; });
+      return n;
+    }
+
+    function gadgetList(resources) {
+      const g = normalizeGadgets(resources && resources.gadgets);
+      return GADGET_TYPES.filter(function (t) { return g[t.key] > 0; }).map(function (t) {
+        return t.label + '·' + GADGET_TIER_LABELS[g[t.key]];
+      }).join('、');
+    }
+
+    function gadgetMismatchText(resources, skillRank) {
+      const picks = gadgetPicks(resources);
+      const rank = clamp(toInt(skillRank, 0), 0, 99);
+      if (picks === rank) return '';
+      if (picks > rank) return '已选 ' + picks + ' 项装置增益，超过「小工具」技能等级 ' + rank + '：请降低某项层级或提高技能等级。';
+      return '「小工具」技能等级 ' + rank + ' 还可选 ' + (rank - picks) + ' 项装置增益（已选 ' + picks + ' 项）。';
+    }
+
     /* ---------------------- equipment design (rulebook) ----------------- */
     const traitCatalogRaw = data.traits && typeof data.traits === 'object' ? data.traits : {};
     const traitCatalogs = {
@@ -709,6 +748,7 @@
       Object.keys(FOOD_INGREDIENT_LABELS).forEach(function (k) {
         out.ingredients[k] = clamp(toInt(ing[k], 0), 0, 99);
       });
+      out.gadgets = normalizeGadgets(r.gadgets);
       return out;
     }
 
@@ -3059,6 +3099,9 @@
       resourceList: resourceList, resourceKinds: resourceKinds, resourceByName: resourceByName,
       RESOURCE_LISTS: RESOURCE_LISTS, FOOD_INGREDIENT_LABELS: FOOD_INGREDIENT_LABELS,
       normalizeResources: normalizeResources,
+      GADGET_TYPES: GADGET_TYPES, GADGET_TIER_LABELS: GADGET_TIER_LABELS,
+      normalizeGadgets: normalizeGadgets, gadgetPicks: gadgetPicks, gadgetList: gadgetList,
+      gadgetMismatchText: gadgetMismatchText,
       traitCatalogs: traitCatalogs, traitParamOptions: traitParamOptions,
       designItem: designItem, resolveTrait: resolveTrait,
       normalizeCustomItem: normalizeCustomItem, resolveGearItem: resolveGearItem,
