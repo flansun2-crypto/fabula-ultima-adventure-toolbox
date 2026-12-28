@@ -1619,6 +1619,31 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
 .quirk-concept { margin-top: 4px; }
 .quirk-handbook-card .card-head { flex-wrap: wrap; }
 .quirk-handbook-card .card-head > div:first-child { min-width: 0; flex: 1 1 240px; }
+/* 奇能面板参考分 */
+.quirk-panel-sec { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.quirk-panel-sec h4 { margin: 0; font-size: 11px; letter-spacing: .08em; color: var(--forest-2); }
+.qp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 8px; }
+.qp-tag { font-size: 10px; letter-spacing: .04em; color: var(--wine); background: var(--wine-soft); border-radius: 999px; padding: 2px 8px; }
+.qp-score { display: flex; align-items: center; gap: 12px; }
+.qp-net { font-family: var(--font-serif); font-size: 34px; line-height: 1; font-weight: 700; color: var(--forest-ink); min-width: 54px; font-variant-numeric: tabular-nums; }
+.qp-verdict { font-size: 12px; font-weight: 700; }
+.qp-verdict.qp-high { color: var(--wine); }
+.qp-verdict.qp-above { color: var(--amber); }
+.qp-verdict.qp-mid { color: var(--ok); }
+.qp-verdict.qp-low { color: var(--blue); }
+.qp-sub { margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.qp-dims { display: grid; gap: 5px; margin-top: 10px; }
+.qp-dim { display: grid; grid-template-columns: 30px minmax(0, 1fr) 34px; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-soft); }
+.qp-dim-track { height: 6px; border-radius: 999px; background: var(--paper-soft); overflow: hidden; }
+.qp-dim-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold-soft), var(--gold)); }
+.qp-dim-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.qp-hits { margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
+.qp-hits summary { cursor: pointer; color: var(--forest-2); }
+.qp-hits ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.qp-hits li { display: flex; justify-content: space-between; gap: 8px; }
+.qp-hit-plus b { color: var(--ok); }
+.qp-hit-minus b { color: var(--wine); }
+.qp-note { margin-top: 10px; }
 
 @media (max-width: 900px) {
   .design-grid { grid-template-columns: 1fr; }

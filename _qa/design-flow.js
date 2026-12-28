@@ -455,7 +455,7 @@ async function main() {
     }));
     assert(quirkInitial.tabs.length === 3 && quirkInitial.activeTab.indexOf('奇能') >= 0, 'quirk tab active', quirkInitial.activeTab);
     assert(quirkInitial.tabs[2].indexOf('46') >= 0, 'quirk tab shows sample count', quirkInitial.tabs);
-    assert(quirkInitial.handbook.indexOf('金手指') >= 0 && quirkInitial.handbook.indexOf('+4') >= 0 && quirkInitial.handbook.indexOf('六格模板') >= 0, 'quirk handbook content', quirkInitial.handbook.slice(0, 120));
+    assert(quirkInitial.handbook.indexOf('金手指') >= 0 && quirkInitial.handbook.indexOf('+4') >= 0 && quirkInitial.handbook.indexOf('六格模板') >= 0 && quirkInitial.handbook.indexOf('面板参考分怎么算') >= 0 && quirkInitial.handbook.indexOf('非官方') >= 0, 'quirk handbook content', quirkInitial.handbook.slice(0, 120));
     assert(quirkInitial.hasForm && quirkInitial.previewName === '未命名奇能', 'quirk draft form + preview', quirkInitial);
     console.log('ok - quirk tab: handbook + draft form + preview');
 
@@ -477,9 +477,16 @@ async function main() {
     await sleep(150);
     const q2 = await s.eval(() => ({
       warns: [...document.querySelectorAll('#design-quirk-preview .design-warnings li')].map(l => l.textContent),
-      ok: (document.querySelector('#design-quirk-preview .design-ok') || {}).textContent || ''
+      ok: (document.querySelector('#design-quirk-preview .design-ok') || {}).textContent || '',
+      panel: (document.querySelector('#design-quirk-preview .quirk-panel-sec') || {}).innerText || '',
+      net: (document.querySelector('#design-quirk-preview .qp-net') || {}).textContent || '',
+      verdict: (document.querySelector('#design-quirk-preview .qp-verdict') || {}).textContent || '',
+      dims: document.querySelectorAll('#design-quirk-preview .qp-dim').length,
+      hits: [...document.querySelectorAll('#design-quirk-preview .qp-hits li')].map(l => l.textContent)
     }));
     assert(q2.warns.length === 0 && q2.ok.indexOf('六格都写了') >= 0, 'complete quirk draft shows no warnings', q2);
+    assert(q2.panel.indexOf('强度参考分') >= 0 && q2.panel.indexOf('非官方') >= 0 && q2.net === '2' && q2.verdict.indexOf('偏保守') >= 0, 'quirk panel shows score + verdict', q2);
+    assert(q2.dims === 4 && q2.hits.length === 4 && q2.hits.some(h => h.indexOf('重掷') >= 0) && q2.hits.some(h => h.indexOf('限次') >= 0) && q2.hits.some(h => h.indexOf('英雄技能') >= 0) && q2.hits.some(h => h.indexOf('失去奇能') >= 0), 'quirk panel dims + hit list', q2.hits);
     await shot('design-quirk-editor.png', true);
 
     await s.eval(() => {
@@ -561,6 +568,22 @@ async function main() {
       sticky: getComputedStyle(document.querySelector('.design-side > div')).position
     }));
     await shot('design-quirk-mobile.png');
+    await s.setValue('#design-quirk-name', '雨中的守桥人');
+    await s.setValue('#design-quirk-concept', '你在雨中守着一座桥，听桥下的低语。');
+    await s.setValue('#design-quirk-questions', '桥为何而守？\n雨停之后你去哪？');
+    await s.setValue('#design-quirk-mechanic', '每场游戏限一次，你可以在雨中重掷一次检定。');
+    await s.setValue('#design-quirk-cost', '每次重掷后，GM 可以给你 1 点物语点，让低语提出一个要求。');
+    await s.setValue('#design-quirk-ending', '当低语得到回答时，你可以失去这项奇能，换一个英雄技能。');
+    await sleep(200);
+    await s.eval(() => { const el = document.querySelector('#design-quirk-preview'); if (el) el.scrollIntoView({ block: 'start' }); });
+    await sleep(150);
+    await shot('design-quirk-panel-mobile.png');
+    const mobileQuirkPanel = await s.eval(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      net: (document.querySelector('#design-quirk-preview .qp-net') || {}).textContent || '',
+      verdict: (document.querySelector('#design-quirk-preview .qp-verdict') || {}).textContent || ''
+    }));
+    assert(mobileQuirkPanel.overflow <= 1 && mobileQuirkPanel.net !== '' && mobileQuirkPanel.verdict !== '', 'mobile quirk panel shows score without overflow', mobileQuirkPanel);
     assert(mobileMob.overflow <= 1 && mobileNpc.overflow <= 1 && mobileQuirk.overflow <= 1, 'mobile design page has no horizontal overflow', { mobileMob, mobileNpc, mobileQuirk });
     assert(mobileMob.cols === 1 && mobileMob.sticky === 'static', 'mobile layout stacks the columns and un-sticks the preview', mobileMob);
     assert(mobileQuirk.cols === 1 && mobileQuirk.sticky === 'static', 'mobile quirk layout stacks columns too', mobileQuirk);

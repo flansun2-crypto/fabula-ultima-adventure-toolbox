@@ -1195,6 +1195,45 @@ test('设计工坊：奇能草稿规范化、提问拆分、样本统计与护�
   eq(ok, [], '完整且合规的草稿无提示');
 });
 
+test('设计工坊：奇能面板参考分（样本分布、权重、词条与判档）', function () {
+  const dist = FU.quirkPanelDist();
+  eq(dist, { min: 0.5, p25: 2, p50: 4, p75: 7.1, p90: 9.2, max: 14 });
+  eq(FU.quirkSamplePanels().length, 46);
+  const byNet = {};
+  FU.quirkSamplePanels().forEach(function (r) { byNet[r.name] = r.net; });
+  eq(byNet['逃亡实验体'], 0.5);
+  eq(byNet['悠长梦境'], 0.8);
+  eq(byNet['两手空空'], 6.4);
+  eq(byNet['光辉命运'], 7.1);
+  eq(byNet['誓言的枷锁'], 14);
+  eq(byNet['悔罪执法者'], 11.7);
+
+  const basic = FU.quirkPanel('你造成 999 点伤害，无视抵抗和免疫。');
+  eq(basic.net, 14);
+  eq(basic.benefit, 14);
+  eq(basic.cost, 0);
+  assert(basic.hits.some(function (h) { return h.cat === 'numeric' && h.label === '999 点伤害' && h.pts === 12; }), '数值词条');
+  assert(basic.hits.some(function (h) { return h.cat === 'defense' && h.label === '无视抗性/免疫'; }), '防护词条');
+
+  const disc = FU.quirkPanel('从以下选项中选择一项法术习得。每场游戏限一次。');
+  eq(disc.benefit, 2.3, '多选项按 0.9 折');
+  eq(disc.cost, 1.5);
+  eq(disc.net, 0.8);
+  assert(disc.hits.some(function (h) { return h.cat === 'adjust' && h.label === '多选项折扣'; }), '折扣词条');
+
+  const draft = FU.quirkPanelForDraft({ mechanic: '每场游戏限一次，你造成的伤害+2。', cost: '你对火焰具有弱点。' });
+  eq(draft.net, -1.9);
+  eq(draft.cost, 3.5);
+  eq(FU.quirkPanelForDraft({}).net, 0);
+  eq(FU.quirkPanelForDraft(null).net, 0);
+
+  eq(FU.quirkPanelVerdict(9.2).band, 'high');
+  eq(FU.quirkPanelVerdict(7.1).band, 'above');
+  eq(FU.quirkPanelVerdict(4).band, 'mid');
+  eq(FU.quirkPanelVerdict(2).band, 'low');
+  assert(FU.quirkPanelVerdict(4).label.indexOf('官方中段') >= 0);
+});
+
 console.log('\n========== 结果 ==========');
 console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
 process.exitCode = failed ? 1 : 0;

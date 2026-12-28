@@ -6573,6 +6573,7 @@
 
   function quirkGuideHTML() {
     var s = FU.quirkSampleStats();
+    var qd = FU.quirkPanelDist();
     return '<section class="card design-form-card quirk-handbook-card">' +
       '<div class="card-head"><div><div class="card-kicker">QUIRK HANDBOOK</div><h2>奇能设计手册</h2>' +
       '<div class="card-note">奇能（Quirk，资料里也译作「金手指」「怪癖」「特殊身份」）是《最终物语》的可选高级规则：它给角色一项写进人设的叙事能力，同时给 GM 一个能用物语点制造麻烦的抓手。</div></div>' +
@@ -6619,6 +6620,18 @@
           '<li>它有没有把不舒服的话题硬塞进游戏？</li>' +
           '<li>失去它的那一刻，故事会往哪走？</li>' +
         '</ul>' +
+        '<div class="design-section-title">7. 面板参考分怎么算</div>' +
+        '<p>资料库的 46 条样本用同一把尺子打过一遍：中位 <b>' + qd.p50 + '</b>，P25–P75 为 ' + qd.p25 + '–' + qd.p75 + '，P90 为 ' + qd.p90 + '，最高 ' + qd.max + '。你的草稿右侧会实时显示净分（收益 − 代价）与四类得分。</p>' +
+        '<ul>' +
+          '<li><b>数值：</b>所有「+N」合计每点 0.8（计入上限 +12）；额外伤害每点 0.7；最大生命/精神值每点 0.5；999 点伤害 +12；忽略消耗 +3；重掷 +1.5；获得物语点每点 0.3。</li>' +
+          '<li><b>防护：</b>免疫每个 +2（最多 3 个）；抵抗/吸收每个 +1.5（最多 3 个）；飞行 +2.5；无视抗性 +2；变身/形态 +3。</li>' +
+          '<li><b>功能：</b>法术、仪式 +2.5 起；物品、载具、神器 +2.5 起（按价格最多 +2）；向 GM 提问 +2.5；羁绊 +1.5；伪装 +2.5；眷属伙伴 +4。</li>' +
+          '<li><b>终局：</b>英雄技能 +4；全恢复 +3；羁绊强度 +1 +2；解除异常 +1。</li>' +
+          '<li><b>代价</b>（从收益里扣）：限次 −1.5/次；每场结束结算 −1；GM 可令你获得物语点 −1.2；弱点 −2；主题限制 −2；主题锁定 −1.5；无法装备 −1.5；角色退场 −4；失去奇能 −2；牺牲/放弃抵抗风险 −1.5。</li>' +
+          '<li><b>多选项折扣：</b>「选择一项」「从以下选项」之类只拿一个，按总收益 ×0.9 计。</li>' +
+        '</ul>' +
+        '<p>怎么读：落在 <b>P25–P75</b> 就是官方中段；到 <b>P75 以上</b> 偏强；到 <b>P90 以上</b> 属于官方里也很离谱的一档，团队都同意才用，并确认代价写得实在；到 <b>P25 以下</b> 偏保守，不算错。</p>' +
+        '<p class="card-note">这套权重是本工具从 46 条样本的写法里归纳出来的非官方量表；它只数「文本里写得出来的机制」，读不出的特殊效果（例如与队友绑定的剧情、需要 GM 配合的开关）可能被低估。用右侧「检出词条」核对你的机制有没有被数到，最后仍由团队同意与 GM 定夺。</p>' +
         '<p class="card-note">统计来自本工具「资料库 → 技能与奇能」的 46 条样本，本手册不修改官方数据。三本扩展开篇写明：只有团队其他成员同意时才应使用自创金手指；最终平衡由你的桌子和 GM 决定。</p>' +
       '</div>' +
     '</section>';
@@ -6649,10 +6662,47 @@
     '</section>';
   }
 
+  function quirkPanelHTML(draft) {
+    var dist = FU.quirkPanelDist();
+    var hasContent = !!(draft.concept || draft.questions || draft.mechanic || draft.cost || draft.ending);
+    if (!hasContent) {
+      return '<div class="quirk-panel-sec"><h4>强度参考分</h4>' +
+        '<div class="card-note">写下概念、机制与代价后，这里会用同一把尺子算出参考分（官方 46 条样本中位 ' + dist.p50 + '，P25–P75 为 ' + dist.p25 + '–' + dist.p75 + '）。</div></div>';
+    }
+    var p = FU.quirkPanelForDraft(draft);
+    var v = FU.quirkPanelVerdict(p.net);
+    var dims = [['numeric', '数值'], ['defense', '防护'], ['utility', '功能'], ['ending', '终局']];
+    var maxDim = 1;
+    dims.forEach(function (d) { maxDim = Math.max(maxDim, p.dims[d[0]]); });
+    var bars = dims.map(function (d) {
+      var val = p.dims[d[0]];
+      var w = Math.max(0, Math.min(100, Math.round(val / maxDim * 100)));
+      return '<div class="qp-dim"><span class="qp-dim-label">' + d[1] + '</span>' +
+        '<span class="qp-dim-track"><span class="qp-dim-fill" style="width:' + w + '%"></span></span>' +
+        '<span class="qp-dim-val">' + val + '</span></div>';
+    }).join('');
+    var hits = p.hits.length
+      ? '<details class="qp-hits"><summary>检出词条（' + p.hits.length + '）</summary><ul>' + p.hits.map(function (h) {
+          var sign = h.pts > 0 ? '+' : '';
+          return '<li class="qp-hit-' + (h.pts > 0 ? 'plus' : 'minus') + '"><span>' + esc(h.label) + '</span><b>' + sign + h.pts + '</b></li>';
+        }).join('') + '</ul></details>'
+      : '<div class="card-note">还没检出可计分的机制词条；试着写出「每场限一次」「+2 精准」「法术」「弱点」这类具体写法。</div>';
+    return '<div class="quirk-panel-sec">' +
+      '<div class="qp-head"><h4>强度参考分</h4><span class="qp-tag">本工具自创量表 · 非官方</span></div>' +
+      '<div class="qp-score"><div class="qp-net">' + p.net + '</div>' +
+        '<div class="qp-score-meta"><div class="qp-verdict qp-' + v.band + '">' + esc(v.label) + '</div>' +
+        '<div class="qp-sub">收益 ' + p.benefit + ' − 代价 ' + p.cost + ' · 官方中位 ' + dist.p50 + '（P25–P75：' + dist.p25 + '–' + dist.p75 + '）</div></div></div>' +
+      '<div class="qp-dims">' + bars + '</div>' +
+      hits +
+      '<div class="card-note qp-note">' + esc(v.note) + ' 同一把尺子，最后由团队同意与 GM 定夺。</div>' +
+    '</div>';
+  }
+
   function quirkPreviewHTML() {
     var draft = FU.normalizeQuirkDraft(ui.design.quirk);
     var qs = FU.quirkDraftQuestions(draft.questions);
     var warnings = FU.quirkDraftWarnings(draft);
+    var panelHTML = quirkPanelHTML(draft);
     function sec(label, text) {
       return text ? '<div class="quirk-preview-sec"><h4>' + esc(label) + '</h4><div class="entry-desc">' + esc(text) + '</div></div>' : '';
     }
@@ -6665,8 +6715,8 @@
       (draft.concept ? '<div class="entry-desc quirk-concept">' + esc(draft.concept) + '</div>' : '') +
       (qs.length ? '<div class="quirk-preview-sec"><h4>引导问题</h4><ol class="quirk-questions">' + qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></div>' : '') +
       sec('核心机制', draft.mechanic) + sec('代价与限制', draft.cost) + sec('终局与成长', draft.ending) +
-      warnHTML +
-      '<div class="card-note design-preview-hint">草稿只保存在这个页面里；复制文本后贴到你的战役笔记。强度对照与自检清单在左侧手册里。</div>' +
+      warnHTML + panelHTML +
+      '<div class="card-note design-preview-hint">草稿只保存在这个页面里；复制文本后贴到你的战役笔记。量表的算法说明在左侧手册第 7 节。</div>' +
     '</section>';
   }
 

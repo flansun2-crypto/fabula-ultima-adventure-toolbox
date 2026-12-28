@@ -2774,6 +2774,191 @@
       return warnings;
     }
 
+    // ---- 奇能面板参考分（第 19 轮）：从 46 条官方样本归纳出的透明权重，本工具自创、非官方规则 ----
+    // 只用于给自创奇能一个「同一把尺子」的参照；最终仍由团队与 GM 决定。
+    function quirkPanel(text) {
+      const t = str(text);
+      const tDef = t.replace(/无视[^。；\n]{0,24}/g, '').replace(/放弃抵抗/g, '').replace(/秘密弱点/g, '');
+      const hits = [];
+      const b = { numeric: 0, defense: 0, utility: 0, ending: 0 };
+      let cost = 0;
+      function gain(cat, label, pts) {
+        if (!pts) return;
+        b[cat] += pts;
+        hits.push({ cat: cat, label: label, pts: Math.round(pts * 10) / 10 });
+      }
+      function neg(label, pts) {
+        if (!pts) return;
+        cost += pts;
+        hits.push({ cat: 'limit', label: label, pts: -Math.round(pts * 10) / 10 });
+      }
+      function count(text, re) { const m = text.match(re); return m ? m.length : 0; }
+
+      let plus = 0;
+      (t.match(/[+＋]\s*(\d{1,3})/g) || []).forEach(function (s) { plus += parseInt(s.replace(/[^\d]/g, ''), 10); });
+      if (plus) gain('numeric', '+' + plus + ' 数值修正', Math.min(plus, 12) * 0.8);
+
+      let baseDmg = 0, upDmg = 0;
+      (t.match(/造成[^。；\n]{0,14}?(\d+)\s*点额外伤害/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > baseDmg && n < 999) baseDmg = n;
+      });
+      (t.match(/额外伤害提升至\s*(\d+)\s*点/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > upDmg && n < 999) upDmg = n;
+      });
+      let dmg = baseDmg;
+      if (upDmg) dmg = baseDmg ? baseDmg + (upDmg - baseDmg) * 0.5 : upDmg;
+      if (dmg) gain('numeric', '额外伤害 ' + (upDmg ? baseDmg + '→' + upDmg : dmg), dmg * 0.7);
+      if (/等同[^。；\n]{0,20}的额外伤害/.test(t)) gain('numeric', '成长型额外伤害', 2.5);
+      if (/999\s*点伤害/.test(t)) gain('numeric', '999 点伤害', 12);
+
+      const maxSeen = {};
+      const maxRe = /(?:最大)?生命值和(?:最大)?精神值[^。；\n]{0,14}?(?:永久)?(?:提升|提高|增加)(\d+)\s*点|(?:最大)?(?:生命值|精神值)(?:和(?:最大)?(?:生命值|精神值))?[^。；\n]{0,14}?(?:永久)?(?:提升|提高|增加)(\d+)\s*点/g;
+      let mm;
+      while ((mm = maxRe.exec(t))) {
+        if (maxSeen[mm[0]]) continue;
+        maxSeen[mm[0]] = true;
+        const both = /生命值和/.test(mm[0]);
+        const n = parseInt(mm[1] || mm[2], 10);
+        gain('numeric', both ? '生命/精神上限各 +' + n : '生命/精神上限 +' + n, n * (both ? 1 : 0.5));
+      }
+
+      let heal = 0, healUp = 0;
+      (t.match(/额外恢复(?:量)?[^。；\n]{0,8}?(\d+)\s*点/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > heal && n < 999) heal = n;
+      });
+      (t.match(/提升至\s*(\d+)\s*点生命值和\/或精神值/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > healUp && n < 999) healUp = n;
+      });
+      let healDmg = heal;
+      if (healUp) healDmg = heal ? heal + (healUp - heal) * 0.5 : healUp;
+      if (healDmg) gain('numeric', '额外恢复 ' + (healUp ? heal + '→' + healUp : healDmg), healDmg * 0.4);
+      if (/恢复(?:等同于|相当于)[^。；\n]{0,16}/.test(t)) gain('numeric', '恢复等同于资源/等级', 2.5);
+
+      if (/骰子等级提升一级|视作d20/.test(t)) gain('numeric', '骰子等级提升 / 视作 d20', 2.5);
+      if (/多重攻击/.test(t)) gain('numeric', '多重攻击', 3);
+      if (/不会失去本轮的行动回合|行动改为让它执行一次行动|额外一次行动/.test(t)) gain('numeric', '行动经济', 2.5);
+      if (/自动成功/.test(t)) gain('numeric', '自动成功', 2);
+      const tRoll = t.replace(/无法重掷|不能重掷|不可重掷/g, '');
+      if (/重掷/.test(tRoll)) gain('numeric', '重掷', 1.5);
+      if (/忽略(?:该|此|这次)?(?:点)?(?:物资)?(?:的)?消耗/.test(t)) gain('numeric', '忽略消耗', 3);
+      if (/改为消耗\s*\d+\s*点物语点|代替(?:该|这次|本次)?消耗|颠覆点来代替/.test(t)) gain('numeric', '以点数代替消耗', 2.5);
+      if (/点数相同[^。；\n]{0,14}?(?:大成功|对抗检定)/.test(t)) gain('numeric', '平手大成功', 2);
+      if (/参与[^。；\n]{0,14}?冲突场景[^。；\n]{0,16}?获得\s*\d*\s*点物语点|自动获得\s*\d*\s*点物语点/.test(t)) gain('numeric', '参与冲突获得物语点', 2);
+      if (/自动变为大失败[^。；\n]{0,20}?获得\s*\d+\s*点物语点/.test(t)) gain('numeric', '主动大失败换物语点', 2.5);
+      const spText = t.replace(/(?:可以)?令你获得\s*\d+\s*点物语点/g, '').replace(/消耗\s*\d+\s*点物语点/g, '');
+      let sp = 0;
+      (spText.match(/获得\s*(\d+)\s*点物语点/g) || []).forEach(function (s) { sp += parseInt(s.replace(/[^\d]/g, ''), 10); });
+      if (sp) gain('numeric', '获得物语点', Math.min(sp, 8) * 0.3);
+      if (/当前生命值永远不会低于\s*1\s*点/.test(t)) gain('numeric', '锁血', 3);
+      if (/初始资金[^。；\n]{0,12}?(?:增加|提升)\s*(\d+)\s*金币/.test(t)) gain('numeric', '初始资金 +1000', 2);
+
+      const imm = count(tDef, /免疫/g);
+      if (imm) gain('defense', '免疫 ×' + Math.min(imm, 3), Math.min(imm, 3) * 2);
+      const res = (tDef.match(/抵抗|抗性|吸收|吸收相性/g) || []).length;
+      if (res) gain('defense', '抵抗/吸收 ×' + Math.min(res, 3), Math.min(res, 3) * 1.5);
+      if (/无需[^。；\n]{0,16}?(?:呼吸|饮水|进食|睡眠)/.test(t)) gain('defense', '无需呼吸/饮水/进食', 1);
+      if (/不(?:被)?视为活物/.test(t)) gain('defense', '不视为活物', 1.2);
+      if (/飞行/.test(t)) gain('defense', '飞行', 2.5);
+      if (/无法成为近战攻击的目标|无法被攻击/.test(t)) gain('defense', '无法被近战攻击', 2);
+      if (/无视(?:抵抗|免疫)/.test(t)) gain('defense', '无视抗性/免疫', 2);
+      if (/第二形态|最终形态|变身/.test(t)) gain('defense', '变身/形态', 3);
+
+      if (/(?:法术列表|NPC\s*法术|习得[^。；\n]{0,8}?法术|学会[^。；\n]{0,8}?法术|获得[^。；\n]{0,8}?法术|施放[^。；\n]{0,6}?法术|一个法术|一项法术|两个法术)/.test(t)) {
+        gain('utility', '法术', /两个法术|NPC\s*法术/.test(t) ? 3.5 : 2.5);
+      }
+      if (/(?:启动[^。；\n]{0,8}?仪式|仪式系|仪式列表|学会[^。；\n]{0,6}?仪式)/.test(t)) gain('utility', '仪式', 2.5);
+      if (/(?:获得|拥有|得到|携带|偷得|你有一[辆件])[^。；\n]{0,22}?(?:物品|道具|武器|载具|交通工具|飞船|神器|装备)|创造[^。；\n]{0,20}?武器|创建[^。；\n]{0,20}?(?:核心|武器|物品|装备)|一件[^。；\n]{0,10}?神器/.test(t)) {
+        let pts = 2.5;
+        const price = t.match(/(?:价值|价格)[^。；\n]{0,10}?(\d{2,5})\s*金币/) || t.match(/(\d{2,5})\s*金币(?:或以下|或更少|以内)/);
+        if (price) pts += Math.min(2, parseInt(price[1], 10) / 600);
+        if (/飞空艇|飞船|载具|交通工具/.test(t)) pts += 0.5;
+        if (/武装|用于载具战斗/.test(t)) pts += 1.5;
+        gain('utility', '物品 / 载具 / 神器', pts);
+      }
+      if (/向(?:游戏主持人|GM)[^。；\n]{0,14}?(?:提出|问)|如实回答/.test(t)) gain('utility', '向 GM 提问 / 如实回答', /10\s*个问题/.test(t) ? 3.5 : 2.5);
+      if (/关键线索/.test(t)) gain('utility', '关键线索', 1.5);
+      if (/羁绊/.test(t)) gain('utility', '羁绊', 1.5);
+      if (/伪装/.test(t)) gain('utility', '伪装', 2.5);
+      if (/营地活动/.test(t)) gain('utility', '营地活动', 2);
+      if (/工程|制作|发明/.test(t)) gain('utility', '工程 / 制作', 1.5);
+      if (/心灵感应/.test(t)) gain('utility', '心灵感应', 1.5);
+      if (/宿主|共生/.test(t)) gain('utility', '共生 / 宿主', 2);
+      if (/眷属/.test(t)) gain('utility', '眷属伙伴', 4);
+      if (/联络人|了解到当地人/.test(t)) gain('utility', '建立联络人/情报', 2.5);
+      if (/言语交流|与[^。；\n]{0,10}(?:野兽|植物|元素)[^。；\n]{0,8}?交流/.test(t)) gain('utility', '与野兽/植物交流', 1.5);
+
+      if (/英雄技能/.test(t)) gain('ending', '英雄技能', 4);
+      if (/恢复所有生命值和精神值/.test(t)) gain('ending', '全恢复', 3);
+      if (/羁绊[^。；\n]{0,16}?强度[^。；\n]{0,14}?高(?:出)?\s*1\s*点/.test(t)) gain('ending', '羁绊强度 +1', 2);
+      if (/解除所有异常状态|解除所选(?:的)?异常状态|移除所有异常状态/.test(t)) gain('ending', '解除异常状态', 1);
+
+      let sum = b.numeric + b.defense + b.utility + b.ending;
+      if (/选择一项|选择以下|从以下选项|以下选项|从下列选项|从下列/.test(t)) {
+        const disc = sum * 0.1;
+        b.numeric -= disc;
+        hits.push({ cat: 'adjust', label: '多选项折扣', pts: -Math.round(disc * 10) / 10 });
+      }
+
+      const once = count(t, /每场游戏限一次|每章节限一次|每场景限一次/g);
+      if (once) neg('限次 ×' + Math.min(once, 2), Math.min(once, 2) * 1.5);
+      const sceneOnce = count(t, /每(?:个)?冲突场景限一次/g);
+      if (sceneOnce) neg('每冲突场景限一次', Math.min(sceneOnce, 2) * 1);
+      if (/每场游戏[^。；\n]{0,16}?结束/.test(t)) neg('每场游戏结束结算', 1);
+      if (/游戏主持人[^。；\n]{0,10}?令你获得/.test(t)) neg('GM 可令你获得物语点（麻烦）', 1.2);
+      if (/秘密弱点/.test(t)) neg('秘密弱点', 2);
+      if (/(?:具有|拥有|获得)[^。；\n]{0,8}?弱点|弱点相性/.test(t)) neg('弱点/易伤', 2);
+      if (/只能在[^。；\n]{0,10}?主题|主题(?:是|为)[^。；\n]{0,10}?时选择此奇能|主题[^。；\n]{0,10}?为[^。；\n]{0,10}?选择此奇能/.test(t)) neg('主题限制', 2);
+      if (/无法(?:再)?(?:更改|改变|改|更)主题|主题[^。；\n]{0,8}?无法改变/.test(t)) neg('主题锁定', 1.5);
+      if (/无法装备任何物品/.test(t)) neg('无法装备普通物品', 1.5);
+      if (/无法获得[^。；\n]{0,12}?职业|无法获得[^。；\n]{0,12}?技能/.test(t)) neg('互斥职业/技能', 1);
+      if (/检定(?:中)?失败[^。；\n]{0,40}?(?:大失败|点数视为\s*1|掷出1)|自动视为两枚骰子均掷出1/.test(t)) neg('失败触发大失败', 2.5);
+      if (/选择牺牲|必须牺牲|必须放弃抵抗|能够牺牲自己[^。；\n]{0,10}?你必须|因放弃抵抗而(?:遗失|遭窃|被盗|损毁)|牺牲自己[^。；\n]{0,8}?(?:解体|摧毁)/.test(t)) neg('牺牲/放弃抵抗风险', 1.5);
+      if (/成为(?:一个)?(?:终极|次要或主要)反派|创建一个新的玩家角色/.test(t)) neg('角色退场（新角色）', 4);
+      if (/失去(?:这|此|该)?(?:项|个)?奇能/.test(t)) neg('失去奇能', 2);
+      if (/无法[^。；\n]{0,12}?(?:五感|感知外部|物理互动)/.test(t)) neg('无法正常感知/互动', 1.5);
+      if (/不能用于战斗|不适合用于战斗/.test(t)) neg('不能用于战斗', 1);
+      if (/消耗\s*\d+\s*点物语点[^。；\n]{0,3}?(?:来|以)/.test(t)) neg('需消耗物语点使用', 1.2);
+
+      const dims = {
+        numeric: Math.round(b.numeric * 10) / 10, defense: Math.round(b.defense * 10) / 10,
+        utility: Math.round(b.utility * 10) / 10, ending: Math.round(b.ending * 10) / 10
+      };
+      const benefit = Math.round((dims.numeric + dims.defense + dims.utility + dims.ending) * 10) / 10;
+      const costR = Math.round(cost * 10) / 10;
+      const net = Math.round((benefit - costR) * 10) / 10;
+      return { net: net, benefit: benefit, cost: costR, dims: dims, hits: hits };
+    }
+
+    function quirkPanelForDraft(raw) {
+      const d = normalizeQuirkDraft(raw);
+      return quirkPanel([d.concept, d.questions, d.mechanic, d.cost, d.ending].join('\n'));
+    }
+
+    function quirkSamplePanels() {
+      return quirkList.map(function (q) {
+        const p = quirkPanel(q.content);
+        return { name: q.name, source: q.source, net: p.net, benefit: p.benefit, cost: p.cost, dims: p.dims };
+      });
+    }
+
+    function quirkPanelDist() {
+      const v = quirkSamplePanels().map(function (r) { return r.net; }).sort(function (a, b) { return a - b; });
+      function p(q) { return v.length ? v[Math.floor((v.length - 1) * q / 100)] : 0; }
+      return { min: v[0] || 0, p25: p(25), p50: p(50), p75: p(75), p90: p(90), max: v[v.length - 1] || 0 };
+    }
+
+    function quirkPanelVerdict(net) {
+      const d = quirkPanelDist();
+      if (net >= d.p90) return { band: 'high', label: '超过官方 P90', note: '强于九成官方样本。如果团队都同意，可以更强，但要写清代价与限制。' };
+      if (net >= d.p75) return { band: 'above', label: '偏强（P75–P90）', note: '比多数官方样本强一些；先检查代价与限制是否写得够实在。' };
+      if (net <= d.p25) return { band: 'low', label: '偏保守（≤P25）', note: '比多数官方样本弱一些；不是错误，需要的话可以加一点存在感。' };
+      return { band: 'mid', label: '官方中段（P25–P75）', note: '与大半官方样本处于同一量级。' };
+    }
+
     const api = {
       data: data,
       ATTRS: ATTRS, ATTR_KEYS: ATTR_KEYS, DIE_STEPS: DIE_STEPS,
@@ -2838,6 +3023,9 @@
       blankQuirkDraft: blankQuirkDraft, normalizeQuirkDraft: normalizeQuirkDraft,
       quirkDraftQuestions: quirkDraftQuestions, quirkDraftText: quirkDraftText,
       quirkDraftWarnings: quirkDraftWarnings, quirkSampleStats: quirkSampleStats,
+      quirkPanel: quirkPanel, quirkPanelForDraft: quirkPanelForDraft,
+      quirkSamplePanels: quirkSamplePanels, quirkPanelDist: quirkPanelDist,
+      quirkPanelVerdict: quirkPanelVerdict,
       pushHistory: pushHistory, initialState: initialState
     };
     return api;

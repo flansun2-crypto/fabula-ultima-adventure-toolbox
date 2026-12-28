@@ -1639,6 +1639,31 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
 .quirk-concept { margin-top: 4px; }
 .quirk-handbook-card .card-head { flex-wrap: wrap; }
 .quirk-handbook-card .card-head > div:first-child { min-width: 0; flex: 1 1 240px; }
+/* 奇能面板参考分 */
+.quirk-panel-sec { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.quirk-panel-sec h4 { margin: 0; font-size: 11px; letter-spacing: .08em; color: var(--forest-2); }
+.qp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 8px; }
+.qp-tag { font-size: 10px; letter-spacing: .04em; color: var(--wine); background: var(--wine-soft); border-radius: 999px; padding: 2px 8px; }
+.qp-score { display: flex; align-items: center; gap: 12px; }
+.qp-net { font-family: var(--font-serif); font-size: 34px; line-height: 1; font-weight: 700; color: var(--forest-ink); min-width: 54px; font-variant-numeric: tabular-nums; }
+.qp-verdict { font-size: 12px; font-weight: 700; }
+.qp-verdict.qp-high { color: var(--wine); }
+.qp-verdict.qp-above { color: var(--amber); }
+.qp-verdict.qp-mid { color: var(--ok); }
+.qp-verdict.qp-low { color: var(--blue); }
+.qp-sub { margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.qp-dims { display: grid; gap: 5px; margin-top: 10px; }
+.qp-dim { display: grid; grid-template-columns: 30px minmax(0, 1fr) 34px; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-soft); }
+.qp-dim-track { height: 6px; border-radius: 999px; background: var(--paper-soft); overflow: hidden; }
+.qp-dim-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold-soft), var(--gold)); }
+.qp-dim-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.qp-hits { margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
+.qp-hits summary { cursor: pointer; color: var(--forest-2); }
+.qp-hits ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.qp-hits li { display: flex; justify-content: space-between; gap: 8px; }
+.qp-hit-plus b { color: var(--ok); }
+.qp-hit-minus b { color: var(--wine); }
+.qp-note { margin-top: 10px; }
 
 @media (max-width: 900px) {
   .design-grid { grid-template-columns: 1fr; }
@@ -5516,6 +5541,191 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       return warnings;
     }
 
+    // ---- 奇能面板参考分（第 19 轮）：从 46 条官方样本归纳出的透明权重，本工具自创、非官方规则 ----
+    // 只用于给自创奇能一个「同一把尺子」的参照；最终仍由团队与 GM 决定。
+    function quirkPanel(text) {
+      const t = str(text);
+      const tDef = t.replace(/无视[^。；\n]{0,24}/g, '').replace(/放弃抵抗/g, '').replace(/秘密弱点/g, '');
+      const hits = [];
+      const b = { numeric: 0, defense: 0, utility: 0, ending: 0 };
+      let cost = 0;
+      function gain(cat, label, pts) {
+        if (!pts) return;
+        b[cat] += pts;
+        hits.push({ cat: cat, label: label, pts: Math.round(pts * 10) / 10 });
+      }
+      function neg(label, pts) {
+        if (!pts) return;
+        cost += pts;
+        hits.push({ cat: 'limit', label: label, pts: -Math.round(pts * 10) / 10 });
+      }
+      function count(text, re) { const m = text.match(re); return m ? m.length : 0; }
+
+      let plus = 0;
+      (t.match(/[+＋]\s*(\d{1,3})/g) || []).forEach(function (s) { plus += parseInt(s.replace(/[^\d]/g, ''), 10); });
+      if (plus) gain('numeric', '+' + plus + ' 数值修正', Math.min(plus, 12) * 0.8);
+
+      let baseDmg = 0, upDmg = 0;
+      (t.match(/造成[^。；\n]{0,14}?(\d+)\s*点额外伤害/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > baseDmg && n < 999) baseDmg = n;
+      });
+      (t.match(/额外伤害提升至\s*(\d+)\s*点/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > upDmg && n < 999) upDmg = n;
+      });
+      let dmg = baseDmg;
+      if (upDmg) dmg = baseDmg ? baseDmg + (upDmg - baseDmg) * 0.5 : upDmg;
+      if (dmg) gain('numeric', '额外伤害 ' + (upDmg ? baseDmg + '→' + upDmg : dmg), dmg * 0.7);
+      if (/等同[^。；\n]{0,20}的额外伤害/.test(t)) gain('numeric', '成长型额外伤害', 2.5);
+      if (/999\s*点伤害/.test(t)) gain('numeric', '999 点伤害', 12);
+
+      const maxSeen = {};
+      const maxRe = /(?:最大)?生命值和(?:最大)?精神值[^。；\n]{0,14}?(?:永久)?(?:提升|提高|增加)(\d+)\s*点|(?:最大)?(?:生命值|精神值)(?:和(?:最大)?(?:生命值|精神值))?[^。；\n]{0,14}?(?:永久)?(?:提升|提高|增加)(\d+)\s*点/g;
+      let mm;
+      while ((mm = maxRe.exec(t))) {
+        if (maxSeen[mm[0]]) continue;
+        maxSeen[mm[0]] = true;
+        const both = /生命值和/.test(mm[0]);
+        const n = parseInt(mm[1] || mm[2], 10);
+        gain('numeric', both ? '生命/精神上限各 +' + n : '生命/精神上限 +' + n, n * (both ? 1 : 0.5));
+      }
+
+      let heal = 0, healUp = 0;
+      (t.match(/额外恢复(?:量)?[^。；\n]{0,8}?(\d+)\s*点/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > heal && n < 999) heal = n;
+      });
+      (t.match(/提升至\s*(\d+)\s*点生命值和\/或精神值/g) || []).forEach(function (s) {
+        const n = parseInt(s.replace(/[^\d]/g, ''), 10);
+        if (n > healUp && n < 999) healUp = n;
+      });
+      let healDmg = heal;
+      if (healUp) healDmg = heal ? heal + (healUp - heal) * 0.5 : healUp;
+      if (healDmg) gain('numeric', '额外恢复 ' + (healUp ? heal + '→' + healUp : healDmg), healDmg * 0.4);
+      if (/恢复(?:等同于|相当于)[^。；\n]{0,16}/.test(t)) gain('numeric', '恢复等同于资源/等级', 2.5);
+
+      if (/骰子等级提升一级|视作d20/.test(t)) gain('numeric', '骰子等级提升 / 视作 d20', 2.5);
+      if (/多重攻击/.test(t)) gain('numeric', '多重攻击', 3);
+      if (/不会失去本轮的行动回合|行动改为让它执行一次行动|额外一次行动/.test(t)) gain('numeric', '行动经济', 2.5);
+      if (/自动成功/.test(t)) gain('numeric', '自动成功', 2);
+      const tRoll = t.replace(/无法重掷|不能重掷|不可重掷/g, '');
+      if (/重掷/.test(tRoll)) gain('numeric', '重掷', 1.5);
+      if (/忽略(?:该|此|这次)?(?:点)?(?:物资)?(?:的)?消耗/.test(t)) gain('numeric', '忽略消耗', 3);
+      if (/改为消耗\s*\d+\s*点物语点|代替(?:该|这次|本次)?消耗|颠覆点来代替/.test(t)) gain('numeric', '以点数代替消耗', 2.5);
+      if (/点数相同[^。；\n]{0,14}?(?:大成功|对抗检定)/.test(t)) gain('numeric', '平手大成功', 2);
+      if (/参与[^。；\n]{0,14}?冲突场景[^。；\n]{0,16}?获得\s*\d*\s*点物语点|自动获得\s*\d*\s*点物语点/.test(t)) gain('numeric', '参与冲突获得物语点', 2);
+      if (/自动变为大失败[^。；\n]{0,20}?获得\s*\d+\s*点物语点/.test(t)) gain('numeric', '主动大失败换物语点', 2.5);
+      const spText = t.replace(/(?:可以)?令你获得\s*\d+\s*点物语点/g, '').replace(/消耗\s*\d+\s*点物语点/g, '');
+      let sp = 0;
+      (spText.match(/获得\s*(\d+)\s*点物语点/g) || []).forEach(function (s) { sp += parseInt(s.replace(/[^\d]/g, ''), 10); });
+      if (sp) gain('numeric', '获得物语点', Math.min(sp, 8) * 0.3);
+      if (/当前生命值永远不会低于\s*1\s*点/.test(t)) gain('numeric', '锁血', 3);
+      if (/初始资金[^。；\n]{0,12}?(?:增加|提升)\s*(\d+)\s*金币/.test(t)) gain('numeric', '初始资金 +1000', 2);
+
+      const imm = count(tDef, /免疫/g);
+      if (imm) gain('defense', '免疫 ×' + Math.min(imm, 3), Math.min(imm, 3) * 2);
+      const res = (tDef.match(/抵抗|抗性|吸收|吸收相性/g) || []).length;
+      if (res) gain('defense', '抵抗/吸收 ×' + Math.min(res, 3), Math.min(res, 3) * 1.5);
+      if (/无需[^。；\n]{0,16}?(?:呼吸|饮水|进食|睡眠)/.test(t)) gain('defense', '无需呼吸/饮水/进食', 1);
+      if (/不(?:被)?视为活物/.test(t)) gain('defense', '不视为活物', 1.2);
+      if (/飞行/.test(t)) gain('defense', '飞行', 2.5);
+      if (/无法成为近战攻击的目标|无法被攻击/.test(t)) gain('defense', '无法被近战攻击', 2);
+      if (/无视(?:抵抗|免疫)/.test(t)) gain('defense', '无视抗性/免疫', 2);
+      if (/第二形态|最终形态|变身/.test(t)) gain('defense', '变身/形态', 3);
+
+      if (/(?:法术列表|NPC\s*法术|习得[^。；\n]{0,8}?法术|学会[^。；\n]{0,8}?法术|获得[^。；\n]{0,8}?法术|施放[^。；\n]{0,6}?法术|一个法术|一项法术|两个法术)/.test(t)) {
+        gain('utility', '法术', /两个法术|NPC\s*法术/.test(t) ? 3.5 : 2.5);
+      }
+      if (/(?:启动[^。；\n]{0,8}?仪式|仪式系|仪式列表|学会[^。；\n]{0,6}?仪式)/.test(t)) gain('utility', '仪式', 2.5);
+      if (/(?:获得|拥有|得到|携带|偷得|你有一[辆件])[^。；\n]{0,22}?(?:物品|道具|武器|载具|交通工具|飞船|神器|装备)|创造[^。；\n]{0,20}?武器|创建[^。；\n]{0,20}?(?:核心|武器|物品|装备)|一件[^。；\n]{0,10}?神器/.test(t)) {
+        let pts = 2.5;
+        const price = t.match(/(?:价值|价格)[^。；\n]{0,10}?(\d{2,5})\s*金币/) || t.match(/(\d{2,5})\s*金币(?:或以下|或更少|以内)/);
+        if (price) pts += Math.min(2, parseInt(price[1], 10) / 600);
+        if (/飞空艇|飞船|载具|交通工具/.test(t)) pts += 0.5;
+        if (/武装|用于载具战斗/.test(t)) pts += 1.5;
+        gain('utility', '物品 / 载具 / 神器', pts);
+      }
+      if (/向(?:游戏主持人|GM)[^。；\n]{0,14}?(?:提出|问)|如实回答/.test(t)) gain('utility', '向 GM 提问 / 如实回答', /10\s*个问题/.test(t) ? 3.5 : 2.5);
+      if (/关键线索/.test(t)) gain('utility', '关键线索', 1.5);
+      if (/羁绊/.test(t)) gain('utility', '羁绊', 1.5);
+      if (/伪装/.test(t)) gain('utility', '伪装', 2.5);
+      if (/营地活动/.test(t)) gain('utility', '营地活动', 2);
+      if (/工程|制作|发明/.test(t)) gain('utility', '工程 / 制作', 1.5);
+      if (/心灵感应/.test(t)) gain('utility', '心灵感应', 1.5);
+      if (/宿主|共生/.test(t)) gain('utility', '共生 / 宿主', 2);
+      if (/眷属/.test(t)) gain('utility', '眷属伙伴', 4);
+      if (/联络人|了解到当地人/.test(t)) gain('utility', '建立联络人/情报', 2.5);
+      if (/言语交流|与[^。；\n]{0,10}(?:野兽|植物|元素)[^。；\n]{0,8}?交流/.test(t)) gain('utility', '与野兽/植物交流', 1.5);
+
+      if (/英雄技能/.test(t)) gain('ending', '英雄技能', 4);
+      if (/恢复所有生命值和精神值/.test(t)) gain('ending', '全恢复', 3);
+      if (/羁绊[^。；\n]{0,16}?强度[^。；\n]{0,14}?高(?:出)?\s*1\s*点/.test(t)) gain('ending', '羁绊强度 +1', 2);
+      if (/解除所有异常状态|解除所选(?:的)?异常状态|移除所有异常状态/.test(t)) gain('ending', '解除异常状态', 1);
+
+      let sum = b.numeric + b.defense + b.utility + b.ending;
+      if (/选择一项|选择以下|从以下选项|以下选项|从下列选项|从下列/.test(t)) {
+        const disc = sum * 0.1;
+        b.numeric -= disc;
+        hits.push({ cat: 'adjust', label: '多选项折扣', pts: -Math.round(disc * 10) / 10 });
+      }
+
+      const once = count(t, /每场游戏限一次|每章节限一次|每场景限一次/g);
+      if (once) neg('限次 ×' + Math.min(once, 2), Math.min(once, 2) * 1.5);
+      const sceneOnce = count(t, /每(?:个)?冲突场景限一次/g);
+      if (sceneOnce) neg('每冲突场景限一次', Math.min(sceneOnce, 2) * 1);
+      if (/每场游戏[^。；\n]{0,16}?结束/.test(t)) neg('每场游戏结束结算', 1);
+      if (/游戏主持人[^。；\n]{0,10}?令你获得/.test(t)) neg('GM 可令你获得物语点（麻烦）', 1.2);
+      if (/秘密弱点/.test(t)) neg('秘密弱点', 2);
+      if (/(?:具有|拥有|获得)[^。；\n]{0,8}?弱点|弱点相性/.test(t)) neg('弱点/易伤', 2);
+      if (/只能在[^。；\n]{0,10}?主题|主题(?:是|为)[^。；\n]{0,10}?时选择此奇能|主题[^。；\n]{0,10}?为[^。；\n]{0,10}?选择此奇能/.test(t)) neg('主题限制', 2);
+      if (/无法(?:再)?(?:更改|改变|改|更)主题|主题[^。；\n]{0,8}?无法改变/.test(t)) neg('主题锁定', 1.5);
+      if (/无法装备任何物品/.test(t)) neg('无法装备普通物品', 1.5);
+      if (/无法获得[^。；\n]{0,12}?职业|无法获得[^。；\n]{0,12}?技能/.test(t)) neg('互斥职业/技能', 1);
+      if (/检定(?:中)?失败[^。；\n]{0,40}?(?:大失败|点数视为\s*1|掷出1)|自动视为两枚骰子均掷出1/.test(t)) neg('失败触发大失败', 2.5);
+      if (/选择牺牲|必须牺牲|必须放弃抵抗|能够牺牲自己[^。；\n]{0,10}?你必须|因放弃抵抗而(?:遗失|遭窃|被盗|损毁)|牺牲自己[^。；\n]{0,8}?(?:解体|摧毁)/.test(t)) neg('牺牲/放弃抵抗风险', 1.5);
+      if (/成为(?:一个)?(?:终极|次要或主要)反派|创建一个新的玩家角色/.test(t)) neg('角色退场（新角色）', 4);
+      if (/失去(?:这|此|该)?(?:项|个)?奇能/.test(t)) neg('失去奇能', 2);
+      if (/无法[^。；\n]{0,12}?(?:五感|感知外部|物理互动)/.test(t)) neg('无法正常感知/互动', 1.5);
+      if (/不能用于战斗|不适合用于战斗/.test(t)) neg('不能用于战斗', 1);
+      if (/消耗\s*\d+\s*点物语点[^。；\n]{0,3}?(?:来|以)/.test(t)) neg('需消耗物语点使用', 1.2);
+
+      const dims = {
+        numeric: Math.round(b.numeric * 10) / 10, defense: Math.round(b.defense * 10) / 10,
+        utility: Math.round(b.utility * 10) / 10, ending: Math.round(b.ending * 10) / 10
+      };
+      const benefit = Math.round((dims.numeric + dims.defense + dims.utility + dims.ending) * 10) / 10;
+      const costR = Math.round(cost * 10) / 10;
+      const net = Math.round((benefit - costR) * 10) / 10;
+      return { net: net, benefit: benefit, cost: costR, dims: dims, hits: hits };
+    }
+
+    function quirkPanelForDraft(raw) {
+      const d = normalizeQuirkDraft(raw);
+      return quirkPanel([d.concept, d.questions, d.mechanic, d.cost, d.ending].join('\n'));
+    }
+
+    function quirkSamplePanels() {
+      return quirkList.map(function (q) {
+        const p = quirkPanel(q.content);
+        return { name: q.name, source: q.source, net: p.net, benefit: p.benefit, cost: p.cost, dims: p.dims };
+      });
+    }
+
+    function quirkPanelDist() {
+      const v = quirkSamplePanels().map(function (r) { return r.net; }).sort(function (a, b) { return a - b; });
+      function p(q) { return v.length ? v[Math.floor((v.length - 1) * q / 100)] : 0; }
+      return { min: v[0] || 0, p25: p(25), p50: p(50), p75: p(75), p90: p(90), max: v[v.length - 1] || 0 };
+    }
+
+    function quirkPanelVerdict(net) {
+      const d = quirkPanelDist();
+      if (net >= d.p90) return { band: 'high', label: '超过官方 P90', note: '强于九成官方样本。如果团队都同意，可以更强，但要写清代价与限制。' };
+      if (net >= d.p75) return { band: 'above', label: '偏强（P75–P90）', note: '比多数官方样本强一些；先检查代价与限制是否写得够实在。' };
+      if (net <= d.p25) return { band: 'low', label: '偏保守（≤P25）', note: '比多数官方样本弱一些；不是错误，需要的话可以加一点存在感。' };
+      return { band: 'mid', label: '官方中段（P25–P75）', note: '与大半官方样本处于同一量级。' };
+    }
+
     const api = {
       data: data,
       ATTRS: ATTRS, ATTR_KEYS: ATTR_KEYS, DIE_STEPS: DIE_STEPS,
@@ -5580,6 +5790,9 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       blankQuirkDraft: blankQuirkDraft, normalizeQuirkDraft: normalizeQuirkDraft,
       quirkDraftQuestions: quirkDraftQuestions, quirkDraftText: quirkDraftText,
       quirkDraftWarnings: quirkDraftWarnings, quirkSampleStats: quirkSampleStats,
+      quirkPanel: quirkPanel, quirkPanelForDraft: quirkPanelForDraft,
+      quirkSamplePanels: quirkSamplePanels, quirkPanelDist: quirkPanelDist,
+      quirkPanelVerdict: quirkPanelVerdict,
       pushHistory: pushHistory, initialState: initialState
     };
     return api;
@@ -12165,6 +12378,7 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
 
   function quirkGuideHTML() {
     var s = FU.quirkSampleStats();
+    var qd = FU.quirkPanelDist();
     return '<section class="card design-form-card quirk-handbook-card">' +
       '<div class="card-head"><div><div class="card-kicker">QUIRK HANDBOOK</div><h2>奇能设计手册</h2>' +
       '<div class="card-note">奇能（Quirk，资料里也译作「金手指」「怪癖」「特殊身份」）是《最终物语》的可选高级规则：它给角色一项写进人设的叙事能力，同时给 GM 一个能用物语点制造麻烦的抓手。</div></div>' +
@@ -12211,6 +12425,18 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
           '<li>它有没有把不舒服的话题硬塞进游戏？</li>' +
           '<li>失去它的那一刻，故事会往哪走？</li>' +
         '</ul>' +
+        '<div class="design-section-title">7. 面板参考分怎么算</div>' +
+        '<p>资料库的 46 条样本用同一把尺子打过一遍：中位 <b>' + qd.p50 + '</b>，P25–P75 为 ' + qd.p25 + '–' + qd.p75 + '，P90 为 ' + qd.p90 + '，最高 ' + qd.max + '。你的草稿右侧会实时显示净分（收益 − 代价）与四类得分。</p>' +
+        '<ul>' +
+          '<li><b>数值：</b>所有「+N」合计每点 0.8（计入上限 +12）；额外伤害每点 0.7；最大生命/精神值每点 0.5；999 点伤害 +12；忽略消耗 +3；重掷 +1.5；获得物语点每点 0.3。</li>' +
+          '<li><b>防护：</b>免疫每个 +2（最多 3 个）；抵抗/吸收每个 +1.5（最多 3 个）；飞行 +2.5；无视抗性 +2；变身/形态 +3。</li>' +
+          '<li><b>功能：</b>法术、仪式 +2.5 起；物品、载具、神器 +2.5 起（按价格最多 +2）；向 GM 提问 +2.5；羁绊 +1.5；伪装 +2.5；眷属伙伴 +4。</li>' +
+          '<li><b>终局：</b>英雄技能 +4；全恢复 +3；羁绊强度 +1 +2；解除异常 +1。</li>' +
+          '<li><b>代价</b>（从收益里扣）：限次 −1.5/次；每场结束结算 −1；GM 可令你获得物语点 −1.2；弱点 −2；主题限制 −2；主题锁定 −1.5；无法装备 −1.5；角色退场 −4；失去奇能 −2；牺牲/放弃抵抗风险 −1.5。</li>' +
+          '<li><b>多选项折扣：</b>「选择一项」「从以下选项」之类只拿一个，按总收益 ×0.9 计。</li>' +
+        '</ul>' +
+        '<p>怎么读：落在 <b>P25–P75</b> 就是官方中段；到 <b>P75 以上</b> 偏强；到 <b>P90 以上</b> 属于官方里也很离谱的一档，团队都同意才用，并确认代价写得实在；到 <b>P25 以下</b> 偏保守，不算错。</p>' +
+        '<p class="card-note">这套权重是本工具从 46 条样本的写法里归纳出来的非官方量表；它只数「文本里写得出来的机制」，读不出的特殊效果（例如与队友绑定的剧情、需要 GM 配合的开关）可能被低估。用右侧「检出词条」核对你的机制有没有被数到，最后仍由团队同意与 GM 定夺。</p>' +
         '<p class="card-note">统计来自本工具「资料库 → 技能与奇能」的 46 条样本，本手册不修改官方数据。三本扩展开篇写明：只有团队其他成员同意时才应使用自创金手指；最终平衡由你的桌子和 GM 决定。</p>' +
       '</div>' +
     '</section>';
@@ -12241,10 +12467,47 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
     '</section>';
   }
 
+  function quirkPanelHTML(draft) {
+    var dist = FU.quirkPanelDist();
+    var hasContent = !!(draft.concept || draft.questions || draft.mechanic || draft.cost || draft.ending);
+    if (!hasContent) {
+      return '<div class="quirk-panel-sec"><h4>强度参考分</h4>' +
+        '<div class="card-note">写下概念、机制与代价后，这里会用同一把尺子算出参考分（官方 46 条样本中位 ' + dist.p50 + '，P25–P75 为 ' + dist.p25 + '–' + dist.p75 + '）。</div></div>';
+    }
+    var p = FU.quirkPanelForDraft(draft);
+    var v = FU.quirkPanelVerdict(p.net);
+    var dims = [['numeric', '数值'], ['defense', '防护'], ['utility', '功能'], ['ending', '终局']];
+    var maxDim = 1;
+    dims.forEach(function (d) { maxDim = Math.max(maxDim, p.dims[d[0]]); });
+    var bars = dims.map(function (d) {
+      var val = p.dims[d[0]];
+      var w = Math.max(0, Math.min(100, Math.round(val / maxDim * 100)));
+      return '<div class="qp-dim"><span class="qp-dim-label">' + d[1] + '</span>' +
+        '<span class="qp-dim-track"><span class="qp-dim-fill" style="width:' + w + '%"></span></span>' +
+        '<span class="qp-dim-val">' + val + '</span></div>';
+    }).join('');
+    var hits = p.hits.length
+      ? '<details class="qp-hits"><summary>检出词条（' + p.hits.length + '）</summary><ul>' + p.hits.map(function (h) {
+          var sign = h.pts > 0 ? '+' : '';
+          return '<li class="qp-hit-' + (h.pts > 0 ? 'plus' : 'minus') + '"><span>' + esc(h.label) + '</span><b>' + sign + h.pts + '</b></li>';
+        }).join('') + '</ul></details>'
+      : '<div class="card-note">还没检出可计分的机制词条；试着写出「每场限一次」「+2 精准」「法术」「弱点」这类具体写法。</div>';
+    return '<div class="quirk-panel-sec">' +
+      '<div class="qp-head"><h4>强度参考分</h4><span class="qp-tag">本工具自创量表 · 非官方</span></div>' +
+      '<div class="qp-score"><div class="qp-net">' + p.net + '</div>' +
+        '<div class="qp-score-meta"><div class="qp-verdict qp-' + v.band + '">' + esc(v.label) + '</div>' +
+        '<div class="qp-sub">收益 ' + p.benefit + ' − 代价 ' + p.cost + ' · 官方中位 ' + dist.p50 + '（P25–P75：' + dist.p25 + '–' + dist.p75 + '）</div></div></div>' +
+      '<div class="qp-dims">' + bars + '</div>' +
+      hits +
+      '<div class="card-note qp-note">' + esc(v.note) + ' 同一把尺子，最后由团队同意与 GM 定夺。</div>' +
+    '</div>';
+  }
+
   function quirkPreviewHTML() {
     var draft = FU.normalizeQuirkDraft(ui.design.quirk);
     var qs = FU.quirkDraftQuestions(draft.questions);
     var warnings = FU.quirkDraftWarnings(draft);
+    var panelHTML = quirkPanelHTML(draft);
     function sec(label, text) {
       return text ? '<div class="quirk-preview-sec"><h4>' + esc(label) + '</h4><div class="entry-desc">' + esc(text) + '</div></div>' : '';
     }
@@ -12257,8 +12520,8 @@ window.FU_DATA = {"meta": {"title": "最终物语 · 冒险工具箱", "version"
       (draft.concept ? '<div class="entry-desc quirk-concept">' + esc(draft.concept) + '</div>' : '') +
       (qs.length ? '<div class="quirk-preview-sec"><h4>引导问题</h4><ol class="quirk-questions">' + qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></div>' : '') +
       sec('核心机制', draft.mechanic) + sec('代价与限制', draft.cost) + sec('终局与成长', draft.ending) +
-      warnHTML +
-      '<div class="card-note design-preview-hint">草稿只保存在这个页面里；复制文本后贴到你的战役笔记。强度对照与自检清单在左侧手册里。</div>' +
+      warnHTML + panelHTML +
+      '<div class="card-note design-preview-hint">草稿只保存在这个页面里；复制文本后贴到你的战役笔记。量表的算法说明在左侧手册第 7 节。</div>' +
     '</section>';
   }
 
