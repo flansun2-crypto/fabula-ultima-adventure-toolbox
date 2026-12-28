@@ -1603,6 +1603,22 @@ textarea.input, textarea { resize: vertical; min-height: 86px; }
 .npc-design-value { min-width: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
 .npc-design-more { font-size: 11px; color: var(--muted); }
 .npc-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+/* 奇能设计手册与草稿预览 */
+.quirk-guide { font-size: 12px; color: var(--ink-soft); line-height: 1.75; }
+.quirk-guide p { margin: 6px 0; }
+.quirk-guide ul, .quirk-guide ol { list-style: disc; padding-left: 20px; margin: 6px 0 0; display: grid; gap: 4px; }
+.quirk-guide ol { list-style: decimal; }
+.quirk-guide li { font-size: 12px; line-height: 1.7; color: var(--ink-soft); }
+.quirk-guide b { color: var(--ink); }
+.quirk-guide .design-section-title:first-child { margin-top: 0; padding-top: 4px; border-top: 0; }
+.quirk-preview-sec { margin-top: 12px; }
+.quirk-preview-sec h4 { margin: 0 0 3px; font-size: 11px; letter-spacing: .08em; color: var(--forest-2); }
+.quirk-preview-sec .entry-desc { margin-top: 0; }
+.quirk-questions { list-style: decimal; padding-left: 20px; display: grid; gap: 4px; }
+.quirk-questions li { font-size: 12px; line-height: 1.7; color: var(--ink-soft); }
+.quirk-concept { margin-top: 4px; }
+.quirk-handbook-card .card-head { flex-wrap: wrap; }
+.quirk-handbook-card .card-head > div:first-child { min-width: 0; flex: 1 1 240px; }
 
 @media (max-width: 900px) {
   .design-grid { grid-template-columns: 1fr; }

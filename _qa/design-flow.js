@@ -48,7 +48,7 @@ async function main() {
       saved: !!document.querySelector('.design-saved-card')
     }));
     assert(page1.title === '设计工坊', 'design page title', page1.title);
-    assert(page1.tabs.length === 2 && page1.tabs[0].indexOf('魔物') >= 0 && page1.tabs[1].indexOf('NPC') >= 0, 'design tabs', page1.tabs);
+    assert(page1.tabs.length === 3 && page1.tabs[0].indexOf('魔物') >= 0 && page1.tabs[1].indexOf('NPC') >= 0 && page1.tabs[2].indexOf('奇能') >= 0, 'design tabs', page1.tabs);
     assert(page1.activeTab.indexOf('魔物') >= 0 && page1.form && page1.preview && page1.saved, 'mob column visible', page1);
     console.log('ok - design entry, left form + right live preview');
 
@@ -441,12 +441,107 @@ async function main() {
     assert(roundTrip.design.personality?.indexOf('嘴硬心软') >= 0 && roundTrip.design.secret?.indexOf('怕黑') >= 0 && roundTrip.design.hook?.indexOf('守一夜城门') >= 0, 'modal save keeps untouched design fields', roundTrip.design);
     console.log('ok - campaign edit modal opens with saved design and writes back');
 
-    /* ---------------- 12. 手机布局 ---------------- */
+    /* ---------------- 12. 奇能设计手册与草稿 ---------------- */
+    await s.click('button.nav-item[data-page="design"]');
+    await s.waitFor('!!document.querySelector(".design-tabs")');
+    await s.click('[data-action="design-tab"][data-tab="quirk"]');
+    await sleep(200);
+    const quirkInitial = await s.eval(() => ({
+      activeTab: (document.querySelector('.design-tabs .tab.active') || {}).innerText.replace(/\s+/g, ' ').trim(),
+      tabs: [...document.querySelectorAll('.design-tabs .tab')].map(t => t.innerText.replace(/\s+/g, ' ').trim()),
+      handbook: (document.querySelector('.quirk-guide') || {}).innerText || '',
+      hasForm: !!document.querySelector('#design-quirk-name'),
+      previewName: (document.querySelector('#design-quirk-preview .design-preview-name') || {}).textContent || ''
+    }));
+    assert(quirkInitial.tabs.length === 3 && quirkInitial.activeTab.indexOf('奇能') >= 0, 'quirk tab active', quirkInitial.activeTab);
+    assert(quirkInitial.tabs[2].indexOf('46') >= 0, 'quirk tab shows sample count', quirkInitial.tabs);
+    assert(quirkInitial.handbook.indexOf('金手指') >= 0 && quirkInitial.handbook.indexOf('+4') >= 0 && quirkInitial.handbook.indexOf('六格模板') >= 0, 'quirk handbook content', quirkInitial.handbook.slice(0, 120));
+    assert(quirkInitial.hasForm && quirkInitial.previewName === '未命名奇能', 'quirk draft form + preview', quirkInitial);
+    console.log('ok - quirk tab: handbook + draft form + preview');
+
+    await s.setValue('#design-quirk-name', '被雨淋湿的骑士');
+    await s.setValue('#design-quirk-concept', '你曾在暴雨里守住一座桥，从此雨停之前都听得见桥下的低语。');
+    await s.setValue('#design-quirk-questions', '你守的是哪座桥？\n桥下低语想让你做什么？');
+    await s.setValue('#design-quirk-mechanic', '每场游戏限一次，在雨中你可以重掷一次检定。');
+    await s.setValue('#design-quirk-cost', '每次重掷后，GM 可以给你 1 点物语点，让低语提出一个要求。');
+    await sleep(120);
+    const q1 = await s.eval(() => ({
+      name: (document.querySelector('#design-quirk-preview .design-preview-name') || {}).textContent || '',
+      qs: [...document.querySelectorAll('#design-quirk-preview .quirk-questions li')].map(l => l.textContent),
+      warns: [...document.querySelectorAll('#design-quirk-preview .design-warnings li')].map(l => l.textContent),
+      sections: [...document.querySelectorAll('#design-quirk-preview .quirk-preview-sec h4')].map(h => h.textContent)
+    }));
+    assert(q1.name === '被雨淋湿的骑士' && q1.qs.length === 2 && q1.qs[1].indexOf('低语') >= 0, 'quirk live preview follows inputs', q1);
+    assert(q1.warns.some(w => w.indexOf('终局与成长') >= 0), 'missing section warning shown', q1.warns);
+    await s.setValue('#design-quirk-ending', '当低语得到回答时，你可以失去这项奇能，换一个英雄技能。');
+    await sleep(150);
+    const q2 = await s.eval(() => ({
+      warns: [...document.querySelectorAll('#design-quirk-preview .design-warnings li')].map(l => l.textContent),
+      ok: (document.querySelector('#design-quirk-preview .design-ok') || {}).textContent || ''
+    }));
+    assert(q2.warns.length === 0 && q2.ok.indexOf('六格都写了') >= 0, 'complete quirk draft shows no warnings', q2);
+    await shot('design-quirk-editor.png', true);
+
+    await s.eval(() => {
+      window.__fuCopied = '';
+      try {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: function (t) { window.__fuCopied = t; return Promise.resolve(); } }
+        });
+      } catch (e) {}
+    });
+    await s.click('[data-action="design-quirk-copy"]');
+    await sleep(250);
+    const quirkCopy = await s.eval(() => ({
+      text: window.__fuCopied || '',
+      toast: (document.querySelector('.toast') || {}).innerText || ''
+    }));
+    assert(quirkCopy.text.indexOf('【奇能 · 被雨淋湿的骑士】') === 0 && quirkCopy.text.indexOf('1. 你守的是哪座桥？') >= 0 && quirkCopy.text.indexOf('终局与成长：') >= 0, 'copy builds the quirk text', quirkCopy.text.slice(0, 120));
+    assert(quirkCopy.toast.indexOf('已复制奇能文本') >= 0, 'copy shows success toast', quirkCopy.toast);
+    console.log('ok - quirk draft preview, warnings, and copy');
+
+    await s.click('[data-action="design-quirk-browse"]');
+    await s.waitFor('!!document.querySelector("#compendium-list")');
+    const browse = await s.eval(() => ({
+      active: (document.querySelector('.compendium-tabs .tab.active') || {}).innerText.replace(/\s+/g, ' ').trim(),
+      search: (document.querySelector('#compendium-search') || {}).value || ''
+    }));
+    assert(browse.active.indexOf('技能与奇能') >= 0 && browse.search === '', 'quirk samples button opens compendium skills tab', browse);
+    await s.click('button.nav-item[data-page="design"]');
+    await s.waitFor('!!document.querySelector(".design-tabs")');
+    const backToQuirk = await s.eval(() => (document.querySelector('.design-tabs .tab.active') || {}).innerText.replace(/\s+/g, ' ').trim());
+    assert(backToQuirk.indexOf('奇能') >= 0, 'returning to design keeps the quirk tab', backToQuirk);
+    console.log('ok - quirk samples link opens compendium and returns to the quirk tab');
+
+    await s.click('[data-action="design-quirk-new"]');
+    await sleep(200);
+    const quirkClearAsk = await s.eval(() => ({
+      confirm: !!document.querySelector('[data-action="confirm-accept"]'),
+      text: (document.body.innerText || '').replace(/\s+/g, ' ')
+    }));
+    assert(quirkClearAsk.confirm && quirkClearAsk.text.indexOf('清空奇能草稿') >= 0, 'clearing a dirty quirk draft asks first', quirkClearAsk.text.slice(0, 120));
+    await s.click('[data-action="confirm-cancel"]');
+    await sleep(150);
+    const quirkKept = await s.eval(() => document.querySelector('#design-quirk-name').value);
+    assert(quirkKept === '被雨淋湿的骑士', 'cancel keeps the quirk draft', quirkKept);
+    await s.click('[data-action="design-quirk-new"]');
+    await sleep(150);
+    await s.click('[data-action="confirm-accept"]');
+    await sleep(200);
+    const quirkCleared = await s.eval(() => ({
+      name: document.querySelector('#design-quirk-name').value,
+      previewName: (document.querySelector('#design-quirk-preview .design-preview-name') || {}).textContent || ''
+    }));
+    assert(quirkCleared.name === '' && quirkCleared.previewName === '未命名奇能', 'confirm clears the quirk draft', quirkCleared);
+    console.log('ok - dirty quirk draft confirm (cancel keeps / accept clears)');
+
+    /* ---------------- 13. 手机布局 ---------------- */
     await s.setViewport({ width: 390, height: 844, mobile: true });
     await s.click('button.nav-item[data-page="design"]');
     await s.waitFor('!!document.querySelector(".design-grid")');
     const mobTab = await s.eval(() => document.querySelector('.design-tabs .tab.active').innerText.replace(/\s+/g, ' ').trim());
-    if (mobTab.indexOf('NPC') >= 0) { await s.click('[data-action="design-tab"][data-tab="mob"]'); await sleep(200); }
+    if (mobTab.indexOf('魔物') < 0) { await s.click('[data-action="design-tab"][data-tab="mob"]'); await sleep(200); }
     await sleep(250);
     const mobileMob = await s.eval(() => ({
       overflow: document.documentElement.scrollWidth - window.innerWidth,
@@ -458,12 +553,21 @@ async function main() {
     await sleep(250);
     const mobileNpc = await s.eval(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth }));
     await shot('design-npc-mobile.png');
-    assert(mobileMob.overflow <= 1 && mobileNpc.overflow <= 1, 'mobile design page has no horizontal overflow', { mobileMob, mobileNpc });
+    await s.click('[data-action="design-tab"][data-tab="quirk"]');
+    await sleep(250);
+    const mobileQuirk = await s.eval(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      cols: getComputedStyle(document.querySelector('.design-grid')).gridTemplateColumns.split(' ').length,
+      sticky: getComputedStyle(document.querySelector('.design-side > div')).position
+    }));
+    await shot('design-quirk-mobile.png');
+    assert(mobileMob.overflow <= 1 && mobileNpc.overflow <= 1 && mobileQuirk.overflow <= 1, 'mobile design page has no horizontal overflow', { mobileMob, mobileNpc, mobileQuirk });
     assert(mobileMob.cols === 1 && mobileMob.sticky === 'static', 'mobile layout stacks the columns and un-sticks the preview', mobileMob);
+    assert(mobileQuirk.cols === 1 && mobileQuirk.sticky === 'static', 'mobile quirk layout stacks columns too', mobileQuirk);
     await s.setViewport({ width: 1360, height: 900, mobile: false });
     console.log('ok - mobile layout (single column, no overflow)');
 
-    /* ---------------- 13. 脏草稿重掷需确认 ---------------- */
+    /* ---------------- 14. 脏草稿重掷需确认 ---------------- */
     await s.click('[data-action="design-tab"][data-tab="mob"]');
     await sleep(200);
     await s.setValue('#design-mob-name', '临时草稿·不要保存');
@@ -488,7 +592,7 @@ async function main() {
     assert(rerolled !== '临时草稿·不要保存' && rerolled.length > 0, 'accept replaces the draft with a fresh roll', rerolled);
     console.log('ok - dirty draft confirm on reroll (cancel keeps / accept replaces)');
 
-    /* ---------------- 14. 无报错 ---------------- */
+    /* ---------------- 15. 无报错 ---------------- */
     assert(s.errors.length === 0, 'page errors', s.errors);
     assert(s.consoleErrors.length === 0, 'console errors', s.consoleErrors);
     console.log('\nDESIGN FLOW OK');

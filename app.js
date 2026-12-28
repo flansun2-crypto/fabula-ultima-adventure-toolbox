@@ -6266,7 +6266,7 @@
   var DESIGN_DICE_ATTRS = [['DEX 灵巧', 'dex'], ['INS 洞察', 'ins'], ['MIG 力量', 'mig'], ['WLP 意志', 'wlp']];
 
   function makeDesignState() {
-    return { tab: 'mob', mob: null, editingMobId: null, npc: null, editingNpcId: null };
+    return { tab: 'mob', mob: null, editingMobId: null, npc: null, editingNpcId: null, quirk: null };
   }
 
   function blankNpcDesignFields() {
@@ -6296,10 +6296,11 @@
 
   function ensureDesignState() {
     if (!ui.design) ui.design = makeDesignState();
-    if (ui.design.tab !== 'npc') ui.design.tab = 'mob';
+    if (ui.design.tab !== 'npc' && ui.design.tab !== 'quirk') ui.design.tab = 'mob';
     if (!ui.design.mob) ui.design.mob = FU.blankMobDraft();
     if (!Array.isArray(ui.design.mob.attacks) || !ui.design.mob.attacks.length) ui.design.mob.attacks = [FU.blankMobAttack()];
     if (!ui.design.npc) ui.design.npc = FU.blankNpcDraft();
+    if (!ui.design.quirk) ui.design.quirk = FU.blankQuirkDraft();
   }
 
   function customMobs() {
@@ -6560,6 +6561,121 @@
       '<div class="design-side"><div id="design-mob-preview">' + mobPreviewHTML() + '</div></div>';
   }
 
+  var QUIRK_PLACEHOLDERS = {
+    name: '例如：被雨淋湿的骑士',
+    concept: '你是什么人、什么东西？从哪来、为什么在这里？',
+    questions: '每行一个，例如：\n你为何离开家乡？\n你最不想让谁知道这件事？',
+    mechanic: '规则上到底能给什么？例如：每场游戏限一次，你可以……',
+    cost: '例如：每场游戏限一次；GM 可给你 1 点物语点让它惹麻烦。',
+    ending: '例如：当……时，你可以失去这项奇能，换一个英雄技能。'
+  };
+  var QUIRK_LONG_FIELDS = { questions: 1, mechanic: 1, concept: 1 };
+
+  function quirkGuideHTML() {
+    var s = FU.quirkSampleStats();
+    return '<section class="card design-form-card quirk-handbook-card">' +
+      '<div class="card-head"><div><div class="card-kicker">QUIRK HANDBOOK</div><h2>奇能设计手册</h2>' +
+      '<div class="card-note">奇能（Quirk，资料里也译作「金手指」「怪癖」「特殊身份」）是《最终物语》的可选高级规则：它给角色一项写进人设的叙事能力，同时给 GM 一个能用物语点制造麻烦的抓手。</div></div>' +
+      '<div class="btn-group"><button class="btn btn-ghost btn-sm" type="button" data-action="design-quirk-browse">' + icon('book') + '看 46 条官方样本</button></div></div>' +
+      '<div class="quirk-guide">' +
+        '<div class="design-section-title">1. 它是什么</div>' +
+        '<p>三本风格扩展开篇把它叫「金手指 Quirk」，并说它应该被视为玩家角色人设塑造和剧情发展的「血与骨」与「催化剂」——写进身份、关系与命运的一项能力或负担，而不是单纯堆数值的外挂。</p>' +
+        '<ul>' +
+          '<li>每位玩家角色限定一种；</li>' +
+          '<li>推荐开局时每人一个，同一个团队里的两个角色不应拥有同样的奇能；</li>' +
+          '<li>拥有奇能的队伍可以挑战更有难度的冲突与难题；</li>' +
+          '<li>因剧情发展或人物弧光需要，可以和团队讨论失去旧奇能、换上新奇能；</li>' +
+          '<li>玩家可以自由选择不拿奇能；GM 量力而行。</li>' +
+        '</ul>' +
+        '<div class="design-section-title">2. 官方边界</div>' +
+        '<p><b>该用来：</b>为故事提供趣味，让角色面临独特困境，提供额外做出决定的因素和动机。</p>' +
+        '<p><b>别用来：</b>让角色比团队其他人更强、霸占叙事聚光灯、把让其他玩家不适的敏感话题带进游戏。</p>' +
+        '<p>很多样本把代价写成一个 GM 抓手：「每场游戏限一次，GM 可以给你 1 点物语点，让这项奇能带来麻烦」。起草时记得留这个口子。</p>' +
+        '<div class="design-section-title">3. 46 条官方样本的结构</div>' +
+        '<p>样本平均约 ' + s.avgQuestions + ' 个引导问题（' + s.withQuestions + '/' + s.count + ' 条有）；' + s.options + ' 条含选择项，' + s.storyPoints + ' 条提到物语点，' + s.resist + ' 条涉及抗性/弱点，' + s.spells + ' 条给法术或仪式，' + s.items + ' 条涉及物品/装备/载具，' + s.frequency + ' 条写明了使用频率，' + s.lose + ' 条写了失去奇能的可能，' + s.heroSkills + ' 条提到换英雄技能，' + s.team + ' 条要求与团队或其他玩家互动。</p>' +
+        '<p>样本正文最短 172、平均 409、最长 804 字。写清规则比写得长更重要。</p>' +
+        '<div class="design-section-title">4. 起草的六格模板</div>' +
+        '<ol>' +
+          '<li><b>名称：</b>一个能让人联想到画面或反差的短名，如「堕落天使」「受缚之心」。</li>' +
+          '<li><b>概念与身份：</b>你是什么人、什么东西？从哪来、为什么在这里？把身份与它带来的处境一起写出来。</li>' +
+          '<li><b>引导问题：</b>2–5 个可直接抛给玩家的问题，问来历、现在、关系与代价，而不是确认规则。</li>' +
+          '<li><b>核心机制：</b>规则上到底能给什么？常见写法：选择一项、持续加值、抗性与弱点、法术/仪式、与一名队友绑定的关系、会推进的计数器。</li>' +
+          '<li><b>代价与限制：</b>频率（每场/每章节限一次、每场景限一次……）、要付出什么、会得罪谁，以及「GM 花 1 点物语点让它惹麻烦」。</li>' +
+          '<li><b>终局与成长：</b>什么条件会失去它、能否换成英雄技能、会换来什么成长或新麻烦；也可以留白让 GM 与玩家共创。</li>' +
+        '</ol>' +
+        '<div class="design-section-title">5. 强度基准（来自 46 条样本的粗略护栏）</div>' +
+        '<ul>' +
+          '<li>带 “+N” 写法的数值加值：官方样本里最高是 <b>+4</b>（只有 1 条），其余为 +1~+3；</li>' +
+          '<li>多数是「选择一项」而不是全部给；</li>' +
+          '<li>较大的永久数值（如最大精神值 +10）常伴随代价、诅咒或终局条件；</li>' +
+          '<li>限制越少、加值越高，就越需要代价；拿不准时先写低一档，再和团队一起调。</li>' +
+        '</ul>' +
+        '<div class="design-section-title">6. 自检清单</div>' +
+        '<ul>' +
+          '<li>把它念给一个没看过草稿的人，他能说出这个角色大概想演什么吗？</li>' +
+          '<li>问题和机制是否落在同一个人设上，而不是各写各的？</li>' +
+          '<li>每次使用时，玩家和 GM 各多了什么选择？</li>' +
+          '<li>它会不会抢走队友的高光，或让另一个角色的戏没处放？</li>' +
+          '<li>它有没有把不舒服的话题硬塞进游戏？</li>' +
+          '<li>失去它的那一刻，故事会往哪走？</li>' +
+        '</ul>' +
+        '<p class="card-note">统计来自本工具「资料库 → 技能与奇能」的 46 条样本，本手册不修改官方数据。三本扩展开篇写明：只有团队其他成员同意时才应使用自创金手指；最终平衡由你的桌子和 GM 决定。</p>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function quirkDraftFormHTML() {
+    var d = ui.design.quirk;
+    var fields = FU.QUIRK_DESIGN_FIELDS.map(function (f) {
+      var key = f[0];
+      var long = !!QUIRK_LONG_FIELDS[key];
+      var control = key === 'name'
+        ? designCtrl('quirk', 'input', key, d[key] || '', { placeholder: QUIRK_PLACEHOLDERS[key], maxlength: f[2] })
+        : designCtrl('quirk', 'textarea', key, d[key] || '', {
+            rows: key === 'questions' || key === 'mechanic' ? 4 : 2,
+            placeholder: QUIRK_PLACEHOLDERS[key] || '',
+            maxlength: f[2]
+          });
+      return designField('quirk', f[1], key, control, { span: long ? 2 : 0, hint: key === 'questions' ? '每行一个，2–5 个' : '' });
+    }).join('');
+    return '<section class="card design-form-card">' +
+      '<div class="card-head"><div><div class="card-kicker">QUIRK DRAFT</div><h2>起草自己的奇能</h2>' +
+      '<div class="card-note">这不是官方奇能条目；它只存在这个页面的草稿里，不会写进存档。写完点「复制奇能文本」，贴进战役笔记或发给团队过目。</div></div>' +
+      '<div class="btn-group"><button class="btn btn-ghost btn-sm" type="button" data-action="design-quirk-new">' + icon('rotate') + '清空重写</button></div></div>' +
+      '<div class="form-grid">' + fields + '</div>' +
+      '<div class="design-form-actions">' +
+        '<button class="btn btn-primary" type="button" data-action="design-quirk-copy">' + icon('copy') + '复制奇能文本</button>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function quirkPreviewHTML() {
+    var draft = FU.normalizeQuirkDraft(ui.design.quirk);
+    var qs = FU.quirkDraftQuestions(draft.questions);
+    var warnings = FU.quirkDraftWarnings(draft);
+    function sec(label, text) {
+      return text ? '<div class="quirk-preview-sec"><h4>' + esc(label) + '</h4><div class="entry-desc">' + esc(text) + '</div></div>' : '';
+    }
+    var warnHTML = warnings.length
+      ? '<div class="alert alert-warn design-warnings"><div><b>还可以再补一补：</b><ul>' + warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div></div>'
+      : '<div class="design-ok">' + icon('check') + ' 六格都写了；再按左侧手册自检一遍，就可以复制给团队过目。</div>';
+    return '<section class="card design-preview-card">' +
+      '<div class="card-kicker">QUIRK PREVIEW</div>' +
+      '<div class="design-preview-head"><h2 class="design-preview-name">' + esc(draft.name || '未命名奇能') + '</h2></div>' +
+      (draft.concept ? '<div class="entry-desc quirk-concept">' + esc(draft.concept) + '</div>' : '') +
+      (qs.length ? '<div class="quirk-preview-sec"><h4>引导问题</h4><ol class="quirk-questions">' + qs.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></div>' : '') +
+      sec('核心机制', draft.mechanic) + sec('代价与限制', draft.cost) + sec('终局与成长', draft.ending) +
+      warnHTML +
+      '<div class="card-note design-preview-hint">草稿只保存在这个页面里；复制文本后贴到你的战役笔记。强度对照与自检清单在左侧手册里。</div>' +
+    '</section>';
+  }
+
+  function designQuirkColumnHTML() {
+    var preview = '<div id="design-quirk-preview">' + quirkPreviewHTML() + '</div>';
+    return '<div class="design-main">' + quirkGuideHTML() + quirkDraftFormHTML() + '</div>' +
+      '<div class="design-side">' + preview + '</div>';
+  }
+
   function npcPreviewHTML() {
     var draft = ui.design.npc;
     var design = FU.normalizeNpcDesign(draft) || {};
@@ -6621,13 +6737,15 @@
     ensureDesignState();
     var d = ui.design;
     var isNpc = d.tab === 'npc';
+    var isQuirk = d.tab === 'quirk';
     var tabs = '<div class="tabs design-tabs" role="tablist">' +
-      '<button class="tab' + (!isNpc ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (!isNpc ? 'true' : 'false') + '" data-action="design-tab" data-tab="mob">' + icon('swords') + '魔物<span class="tab-count">' + (D.bestiary.length + customMobs().length) + '</span></button>' +
+      '<button class="tab' + (!isNpc && !isQuirk ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (!isNpc && !isQuirk ? 'true' : 'false') + '" data-action="design-tab" data-tab="mob">' + icon('swords') + '魔物<span class="tab-count">' + (D.bestiary.length + customMobs().length) + '</span></button>' +
       '<button class="tab' + (isNpc ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isNpc ? 'true' : 'false') + '" data-action="design-tab" data-tab="npc">' + icon('users') + 'NPC<span class="tab-count">' + (activeCampaign() ? activeCampaign().npcs.length : 0) + '</span></button>' +
+      '<button class="tab' + (isQuirk ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isQuirk ? 'true' : 'false') + '" data-action="design-tab" data-tab="quirk">' + icon('sparkles') + '奇能<span class="tab-count">' + FU.quirkList.length + '</span></button>' +
     '</div>';
     var head = pageHead('DESIGN WORKSHOP', '设计工坊',
-      '给自制魔物和 NPC 打一张能直接用的草稿：先照规则书同级样本起个底，再按你的战役逐项改写。随机灵感只是起点，所有数字和描述都能改。', '');
-    return head + tabs + '<div class="design-grid">' + (isNpc ? designNpcColumnHTML() : designMobColumnHTML()) + '</div>';
+      '给自制魔物、NPC 和奇能打一张能直接用的草稿：魔物与 NPC 先照规则书同级样本起个底；奇能按官方 46 条的结构与护栏，写出你自己的版本。随机灵感只是起点，所有数字和描述都能改。', '');
+    return head + tabs + '<div class="design-grid">' + (isQuirk ? designQuirkColumnHTML() : (isNpc ? designNpcColumnHTML() : designMobColumnHTML())) + '</div>';
   }
 
   function refreshDesignPreview() {
@@ -6635,6 +6753,8 @@
     if (mp) mp.innerHTML = mobPreviewHTML();
     var np = $('#design-npc-preview');
     if (np) np.innerHTML = npcPreviewHTML();
+    var qp = $('#design-quirk-preview');
+    if (qp) qp.innerHTML = quirkPreviewHTML();
   }
 
   function designCheckboxValue(el) { return !!el.checked; }
@@ -6678,14 +6798,22 @@
     refreshDesignPreview();
   }
 
+  function updateDesignQuirkField(el) {
+    ensureDesignState();
+    ui.design.quirk[el.dataset.field || ''] = el.value;
+    refreshDesignPreview();
+  }
+
   onInput('design-mob-field', updateDesignMobField);
   onChange('design-mob-field', updateDesignMobField);
   onInput('design-npc-field', updateDesignNpcField);
   onChange('design-npc-field', updateDesignNpcField);
+  onInput('design-quirk-field', updateDesignQuirkField);
+  onChange('design-quirk-field', updateDesignQuirkField);
 
   onAction('design-tab', function (el) {
     ensureDesignState();
-    ui.design.tab = el.dataset.tab === 'npc' ? 'npc' : 'mob';
+    ui.design.tab = el.dataset.tab === 'npc' ? 'npc' : (el.dataset.tab === 'quirk' ? 'quirk' : 'mob');
     renderPage();
   });
 
@@ -6992,6 +7120,48 @@
         commit('已删除 NPC：' + npc.name, 'success');
       }
     });
+  });
+
+  function designQuirkDraftDirty() {
+    var d = ui.design.quirk || {};
+    return FU.QUIRK_DESIGN_FIELDS.some(function (f) { return trimSlash(d[f[0]]); });
+  }
+
+  onAction('design-quirk-copy', function () {
+    ensureDesignState();
+    var text = FU.quirkDraftText(ui.design.quirk);
+    copyPlainText(text).then(function (ok) {
+      if (ok) toast('已复制奇能文本（' + text.length + ' 字）。', 'success');
+      else toast('复制失败：浏览器不允许访问剪贴板，可以手动选中右侧预览文字复制。', 'warn');
+    });
+  });
+
+  onAction('design-quirk-new', function () {
+    ensureDesignState();
+    var reset = function () {
+      ui.design.quirk = FU.blankQuirkDraft();
+      renderPage();
+      toast('已准备好一份空白奇能草稿。', 'info');
+    };
+    if (designQuirkDraftDirty()) {
+      openConfirm({
+        icon: 'edit',
+        title: '清空奇能草稿？',
+        text: '当前草稿里写的内容会丢失。它没有写进存档，清空后无法找回。',
+        confirmLabel: '清空重写',
+        cancelLabel: '保留当前',
+        onConfirm: reset
+      });
+      return;
+    }
+    reset();
+  });
+
+  onAction('design-quirk-browse', function () {
+    ui.compendium.tab = 'skills';
+    ui.compendium.search = '';
+    ui.compendium.limit = 24;
+    gotoPage('compendium');
   });
 
   /* --------------------------------- data --------------------------------- */

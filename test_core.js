@@ -1156,6 +1156,45 @@ test('设计工坊：自制魔物规范化、同级参考与 NPC 设计字段', 
   eq(FU.normalizeState({}).customMobs, [], '旧存档自动补 customMobs');
 });
 
+test('设计工坊：奇能草稿规范化、提问拆分、样本统计与护栏提示', function () {
+  eq(FU.quirkList.length, 46, '资料库里的奇能样本数');
+  const st = FU.quirkSampleStats();
+  eq(st.count, 46);
+  eq(st.withQuestions, 45);
+  eq(st.avgQuestions, 3.2);
+  assert(st.options > 0 && st.storyPoints > 0 && st.lose > 0, '样本统计应覆盖常见结构');
+
+  const blank = FU.blankQuirkDraft();
+  eq(Object.keys(blank), ['name', 'concept', 'questions', 'mechanic', 'cost', 'ending']);
+  eq(blank.name, '');
+  eq(FU.normalizeQuirkDraft(null), blank);
+  const norm = FU.normalizeQuirkDraft({ name: '  ' + '甲'.repeat(50) + '  ', concept: '乙'.repeat(400), questions: 'q'.repeat(700), extra: 'drop' });
+  eq(norm.name.length, 30);
+  eq(norm.concept.length, 240);
+  eq(norm.questions.length, 600);
+  eq('extra' in norm, false);
+
+  eq(FU.quirkDraftQuestions('1. 你是谁？\n2. 为何离开？'), ['你是谁？', '为何离开？']);
+  eq(FU.quirkDraftQuestions('- 第一问?\n第二问'), ['第一问?', '第二问']);
+  eq(FU.quirkDraftQuestions(''), []);
+
+  const text = FU.quirkDraftText({ name: '测试', concept: '身份', questions: '你是谁？\n为何离开？', mechanic: '每场一次', cost: '代价', ending: '终局' });
+  assert(text.indexOf('【奇能 · 测试】') === 0, '文本以标题开头');
+  assert(text.indexOf('1. 你是谁？') >= 0 && text.indexOf('2. 为何离开？') >= 0, '问题编号');
+  assert(text.indexOf('核心机制：\n每场一次') >= 0 && text.indexOf('代价与限制：\n代价') >= 0, '分段文本');
+
+  const blankWarns = FU.quirkDraftWarnings({});
+  eq(blankWarns.length, 6);
+  const oneQ = FU.quirkDraftWarnings({ name: 'x', concept: 'y', questions: '只有一问？', mechanic: 'm', cost: 'c', ending: 'e' });
+  assert(oneQ.some(function (w) { return w.indexOf('只有 1 个引导问题') >= 0; }), '单问题提示');
+  const tooMany = FU.quirkDraftWarnings({ name: 'x', concept: 'y', questions: '一？\n二？\n三？\n四？\n五？\n六？\n七？', mechanic: 'm', cost: 'c', ending: 'e' });
+  assert(tooMany.some(function (w) { return w.indexOf('偏多') >= 0; }), '问题过多提示');
+  const big = FU.quirkDraftWarnings({ name: 'x', concept: '+5 力量', questions: '一？\n二？', mechanic: '+3 精准', cost: 'c', ending: 'e' });
+  assert(big.some(function (w) { return w.indexOf('+5') >= 0 && w.indexOf('+4') >= 0; }), '超出 +4 的加值提示');
+  const ok = FU.quirkDraftWarnings({ name: 'x', concept: 'y', questions: '一？\n二？\n三？', mechanic: '+2 精准', cost: 'c', ending: 'e' });
+  eq(ok, [], '完整且合规的草稿无提示');
+});
+
 console.log('\n========== 结果 ==========');
 console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
 process.exitCode = failed ? 1 : 0;

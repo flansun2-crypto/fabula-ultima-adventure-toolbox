@@ -2662,6 +2662,118 @@
       });
     }
 
+    const QUIRK_DESIGN_FIELDS = [
+      ['name', '名称', 30],
+      ['concept', '概念与身份', 240],
+      ['questions', '引导问题', 600],
+      ['mechanic', '核心机制', 600],
+      ['cost', '代价与限制', 300],
+      ['ending', '终局与成长', 300]
+    ];
+
+    function blankQuirkDraft() {
+      return { name: '', concept: '', questions: '', mechanic: '', cost: '', ending: '' };
+    }
+
+    function normalizeQuirkDraft(raw) {
+      const r = raw && typeof raw === 'object' ? raw : {};
+      const out = {};
+      QUIRK_DESIGN_FIELDS.forEach(function (f) {
+        out[f[0]] = str(r[f[0]]).trim().slice(0, f[2]);
+      });
+      return out;
+    }
+
+    function quirkDraftQuestions(text) {
+      const out = [];
+      str(text).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+        const cleaned = line.replace(/^\s*(?:\d+\s*[\.、)）]|[-*•])\s*/, '').trim();
+        if (!cleaned) return;
+        let buf = '';
+        for (let i = 0; i < cleaned.length; i++) {
+          buf += cleaned[i];
+          if (cleaned[i] === '？' || cleaned[i] === '?') {
+            const q = buf.trim();
+            if (q) out.push(q);
+            buf = '';
+          }
+        }
+        const rest = buf.trim();
+        if (rest) out.push(rest);
+      });
+      return out.slice(0, 12);
+    }
+
+    function quirkDraftText(raw) {
+      const d = normalizeQuirkDraft(raw);
+      const parts = ['【奇能 · ' + (d.name || '未命名奇能') + '】'];
+      if (d.concept) parts.push(d.concept);
+      const qs = quirkDraftQuestions(d.questions);
+      if (qs.length) {
+        parts.push('引导问题：\n' + qs.map(function (q, i) { return (i + 1) + '. ' + q; }).join('\n'));
+      }
+      if (d.mechanic) parts.push('核心机制：\n' + d.mechanic);
+      if (d.cost) parts.push('代价与限制：\n' + d.cost);
+      if (d.ending) parts.push('终局与成长：\n' + d.ending);
+      parts.push('—— 自制奇能（《最终物语》· 设计工坊）');
+      return parts.join('\n\n');
+    }
+
+    function quirkSampleStats() {
+      const qs = quirkList;
+      const count = qs.length;
+      const out = {
+        count: count, withQuestions: 0, avgQuestions: 0, options: 0, storyPoints: 0,
+        resist: 0, spells: 0, items: 0, lose: 0, heroSkills: 0, frequency: 0,
+        d20: 0, team: 0, numeric: 0
+      };
+      let questionTotal = 0;
+      qs.forEach(function (q) {
+        const c = str(q && q.content);
+        const qn = (c.match(/[？?]/g) || []).length;
+        if (qn) out.withQuestions++;
+        questionTotal += qn;
+        if (/选择一项|选择以下|以下选项|从以下选项|从下列选项|从以下/.test(c)) out.options++;
+        if (/物语点/.test(c)) out.storyPoints++;
+        if (/免疫|抵抗|抗性|弱点|易伤|吸收/.test(c)) out.resist++;
+        if (/法术|仪式/.test(c)) out.spells++;
+        if (/物品|装备|武器|载具/.test(c)) out.items++;
+        if (/失去(这|此|该)?(项|个)?奇能/.test(c)) out.lose++;
+        if (/英雄技能/.test(c)) out.heroSkills++;
+        if (/每场游戏限一次|每章节限一次|每场景限一次|每个冲突场景限一次|每场游戏（大约四小时游戏时间）结束|每场游戏结束/.test(c)) out.frequency++;
+        if (/2d20/.test(c)) out.d20++;
+        if (/其他玩家|团友|队友|队伍|团队/.test(c)) out.team++;
+        if (/[+＋]\s*\d+/.test(c)) out.numeric++;
+      });
+      out.avgQuestions = count ? Math.round(questionTotal / count * 10) / 10 : 0;
+      return out;
+    }
+
+    function quirkDraftWarnings(raw) {
+      const d = normalizeQuirkDraft(raw);
+      const warnings = [];
+      const stats = quirkSampleStats();
+      if (!d.name) warnings.push('还没给奇能起名字。');
+      if (!d.concept) warnings.push('还没写概念与身份：这项奇能会把角色变成什么样的人？');
+      const qs = quirkDraftQuestions(d.questions);
+      if (!qs.length) warnings.push('还没写引导问题：试着写 2–5 个能问出角色故事的问题。');
+      else if (qs.length < 2) warnings.push('只有 1 个引导问题；官方样本大多有 2–5 个（平均约 ' + stats.avgQuestions + ' 个）。');
+      else if (qs.length > 6) warnings.push('引导问题有 ' + qs.length + ' 个，偏多了；留下最想问的 2–5 个。');
+      if (!d.mechanic) warnings.push('还没写核心机制：它在规则上让角色能做什么？');
+      if (!d.cost) warnings.push('还没写代价与限制：何时会惹麻烦，或每场能用几次？');
+      if (!d.ending) warnings.push('还没写终局与成长：什么情况下会失去或换掉这项奇能？');
+      const tokens = (d.concept + '\n' + d.mechanic + '\n' + d.cost + '\n' + d.ending).match(/[+＋]\s*\d+/g) || [];
+      const big = [];
+      tokens.forEach(function (t) {
+        const n = parseInt(t.replace(/[^\d]/g, ''), 10);
+        if (n > 4 && big.indexOf(n) < 0) big.push(n);
+      });
+      if (big.length) {
+        warnings.push('出现了 +' + big.join('、+') + ' 的数值加值；官方 46 条里带 +N 写法的最高是 +4（其余多为 +1~+3）。如果确实要更大，请配上明确代价，并让 GM 确认。');
+      }
+      return warnings;
+    }
+
     const api = {
       data: data,
       ATTRS: ATTRS, ATTR_KEYS: ATTR_KEYS, DIE_STEPS: DIE_STEPS,
@@ -2722,6 +2834,10 @@
       rollMobDraft: rollMobDraft, rollNpcDraft: rollNpcDraft,
       blankMobDraft: blankMobDraft, blankMobAttack: blankMobAttack, blankNpcDraft: blankNpcDraft,
       mobDraftFromMob: mobDraftFromMob, npcDesignSummary: npcDesignSummary,
+      QUIRK_DESIGN_FIELDS: QUIRK_DESIGN_FIELDS,
+      blankQuirkDraft: blankQuirkDraft, normalizeQuirkDraft: normalizeQuirkDraft,
+      quirkDraftQuestions: quirkDraftQuestions, quirkDraftText: quirkDraftText,
+      quirkDraftWarnings: quirkDraftWarnings, quirkSampleStats: quirkSampleStats,
       pushHistory: pushHistory, initialState: initialState
     };
     return api;
